@@ -4,7 +4,8 @@
 FROM node:26-bookworm-slim@sha256:2d49d876e96237d76de412761cf05dbfe5aee325cc4406a4d41d5824c5bb8beb AS frontend
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/yarn.lock ./
-RUN yarn install --frozen-lockfile --network-timeout 600000
+RUN npm install --global yarn@1.22.22 \
+    && yarn install --frozen-lockfile --network-timeout 600000
 COPY frontend/ ./
 # Same-origin API: empty base URL makes the app call "/api" relative to its own host.
 ARG REACT_APP_SENTRY_DSN=""
