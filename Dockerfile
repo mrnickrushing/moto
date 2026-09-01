@@ -20,7 +20,7 @@ ENV NODE_ENV=production
 RUN yarn build
 
 # ---------- Stage 2: Python runtime that serves API + built frontend ----------
-FROM python:3.14-slim@sha256:cea0e6040540fb2b965b6e7fb5ffa00871e632eef63719f0ea54bca189ce14a6 AS runtime
+FROM python:3.14-slim@sha256:656d12e70054d5fda18a045e2494c96701e9792dd1445f95b3d038df954f57e9 AS runtime
 WORKDIR /app/backend
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
