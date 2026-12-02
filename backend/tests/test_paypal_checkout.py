@@ -243,6 +243,49 @@ class CheckoutTest(unittest.TestCase):
         self.assertEqual((paid["payment_status"], paid["payment_method"], paid["total"]), ("paid", "paypal", 125))
         self.sponsor_sent.assert_called_once()
 
+    def test_excel_roster_and_sponsors(self):
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        # Sent by a page opened before shirt sizes were dropped: accepted, not kept.
+        held = self.start(body=rider(rider_name="=HYPERLINK(\"http://x\")", tshirt_size="YL"))
+        self.order(held["checkout_token"])
+        self.capture(held["checkout_token"], captured(held["id"], "200.00", "venmo"))
+        sp = self.start("/api/sponsor-inquiry", sponsor(business_name="Excel Feed", tier="Gold Sponsor"))
+        sponsor_id = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]].sponsor_inquiries.find_one(
+            {"checkout_token": sp["checkout_token"]}
+        )["_id"]
+        self.order(sp["checkout_token"])
+        self.capture(sp["checkout_token"], captured(str(sponsor_id), "500.00", "card"))
+        self.start(body=rider(rider_name="Never Paid"))
+
+        from fastapi.testclient import TestClient
+
+        self.assertEqual(TestClient(self.server.app).get("/api/admin/roster.xlsx").status_code, 401)
+        r = self.client.get("/api/admin/roster.xlsx")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn("attachment", r.headers["content-disposition"])
+        wb = load_workbook(BytesIO(r.content))
+        self.assertEqual(wb.sheetnames, ["Roster by class", "Riders", "Sponsors"])
+
+        roster = list(wb["Roster by class"].iter_rows(values_only=True))
+        self.assertNotIn("Shirt", " ".join(str(h) for h in roster[0]))
+        riders = [row[2] for row in roster[1:]]
+        self.assertNotIn("Never Paid", riders)
+        # Typed text stays text: it is stored as a string, not a formula.
+        cell = next(c for c in wb["Roster by class"]["C"] if c.value and str(c.value).startswith("=HYPERLINK"))
+        self.assertEqual(cell.data_type, "s")
+        # Classes follow the site's order.
+        classes = [row[0] for row in roster[1:] if row[2] == cell.value]
+        self.assertEqual(classes, ["65cc Class B (10–12 yrs)", "110cc Open (12 & Under)"])
+
+        doc = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]].registrations.find_one({"_id": __import__("bson").ObjectId(held["id"])})
+        self.assertNotIn("tshirt_size", doc)
+
+        sponsors = {row[0]: row for row in wb["Sponsors"].iter_rows(min_row=2, values_only=True)}
+        self.assertEqual(sponsors["Excel Feed"][5:8], (500, "Paid", "Card (via PayPal)"))
+
 
 class SummarizeTest(unittest.TestCase):
     def test_reads_method_and_capture(self):

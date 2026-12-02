@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, FileDown } from "lucide-react";
-import api from "@/lib/api";
+import { ArrowLeft, FileDown, FileSpreadsheet } from "lucide-react";
+import api, { API } from "@/lib/api";
 import { EVENT } from "@/data/rodeo";
 import { groupByClass, rosterTotals, isPaid, money, paymentLabel } from "@/lib/roster";
 
@@ -72,10 +72,9 @@ function ClassTable({ group }) {
         <table className="roster-table w-full table-fixed border-collapse text-[12px] text-black">
           <colgroup>
             <col style={{ width: "3%" }} />
-            <col style={{ width: "15%" }} />
+            <col style={{ width: "17%" }} />
             <col style={{ width: "4%" }} />
-            <col style={{ width: "6%" }} />
-            <col style={{ width: "14%" }} />
+            <col style={{ width: "16%" }} />
             <col style={{ width: "11%" }} />
             <col style={{ width: "22%" }} />
             <col style={{ width: "9%" }} />
@@ -87,7 +86,6 @@ function ClassTable({ group }) {
               <th className="py-1 pr-2">#</th>
               <th className="py-1 pr-2">Rider</th>
               <th className="py-1 pr-2">Age</th>
-              <th className="py-1 pr-2">Shirt</th>
               <th className="py-1 pr-2">Parent / Guardian</th>
               <th className="py-1 pr-2">Phone</th>
               <th className="py-1 pr-2">Emergency contact</th>
@@ -102,7 +100,6 @@ function ClassTable({ group }) {
                 <td className="py-1 pr-2 text-neutral-500">{i + 1}</td>
                 <td className="py-1 pr-2 font-bold">{r.rider_name}</td>
                 <td className="py-1 pr-2">{r.age}</td>
-                <td className="py-1 pr-2">{r.tshirt_size}</td>
                 <td className="py-1 pr-2">{r.parent_guardian || "—"}</td>
                 <td className="py-1 pr-2 whitespace-nowrap">{r.phone}</td>
                 <td className="py-1 pr-2">
@@ -170,6 +167,14 @@ export default function AdminRoster() {
           <p className="hidden md:block text-xs text-neutral-600">
             In the print window, choose <b>Save as PDF</b> to download it.
           </p>
+          <a
+            href={`${API}/admin/roster.xlsx`}
+            download
+            data-testid="roster-excel"
+            className="inline-flex items-center gap-2 border-2 border-black text-black text-sm font-bold uppercase tracking-wide px-4 py-1.5"
+          >
+            <FileSpreadsheet size={16} /> Excel
+          </a>
           <button
             onClick={() => window.print()}
             disabled={loading || error}

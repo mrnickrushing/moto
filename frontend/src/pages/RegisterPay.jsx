@@ -111,7 +111,7 @@ function Ticket({ reg, paid }) {
             ))}
           </ul>
           <p className="font-mono text-[11px] text-zinc-500 mt-3">
-            Each class: Barrels · Pole Whipping · Single Stake + custom t-shirt
+            Each class: Barrels · Pole Whipping · Single Stake
           </p>
 
           <div className="flex items-end justify-between mt-6 pt-5 border-t-2 border-ink-800">

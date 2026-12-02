@@ -61,6 +61,7 @@ from security import (
 
 import emailer
 import paypal
+import roster_xlsx
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -378,7 +379,8 @@ PasswordText = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 # New/changed admin passwords must meet the same strength floor as ADMIN_PASSWORD.
 StrongPasswordText = Annotated[str, StringConstraints(min_length=14, max_length=256)]
 
-ALLOWED_CLASSES = {
+# In the order the site lists them; the roster follows it.
+CLASS_ORDER = [
     "50cc Pee-Wee (4–6 yrs)",
     "50cc Junior (7–8 yrs)",
     "65cc Class A (7–9 yrs)",
@@ -388,7 +390,8 @@ ALLOWED_CLASSES = {
     "110cc Open (12 & Under)",
     "TEEN Teen Class (13–17 yrs)",
     "ADULT Adult Class (18 & Over)",
-}
+]
+ALLOWED_CLASSES = set(CLASS_ORDER)
 
 
 class LoginRequest(ApiModel):
@@ -439,9 +442,8 @@ class RegistrationCreate(ApiModel):
     rider_name: NameText
     date_of_birth: str
     age: int = Field(ge=4, le=99)
-    tshirt_size: Literal[
-        "YXS", "YS", "YM", "YL", "Adult S", "Adult M", "Adult L", "Adult XL"
-    ]
+    # No longer asked; accepted from pages opened before the change, then dropped.
+    tshirt_size: Optional[Annotated[str, StringConstraints(max_length=20)]] = None
     classes: List[str] = Field(min_length=1, max_length=len(ALLOWED_CLASSES))
     parent_guardian: Annotated[str, StringConstraints(max_length=120)] = ""
     email: EmailStr
@@ -1003,7 +1005,7 @@ async def create_registration(
     if entries < 1:
         raise HTTPException(status_code=400, detail="Select at least one class")
     now = datetime.now(timezone.utc).isoformat()
-    doc = body.model_dump()
+    doc = body.model_dump(exclude={"tshirt_size"})
     token = secrets.token_urlsafe(24)
     doc.update(
         {
@@ -1462,6 +1464,22 @@ async def stripe_webhook(request: Request):
 def _clean(doc: dict) -> dict:
     doc["id"] = str(doc.pop("_id"))
     return doc
+
+
+@api_router.get("/admin/roster.xlsx")
+async def admin_roster_xlsx(admin: dict = Depends(get_current_admin)):
+    regs = await db.registrations.find(CONFIRMED).to_list(5000)
+    sponsors = await db.sponsor_inquiries.find(CONFIRMED).to_list(2000)
+    data = roster_xlsx.build_workbook(regs, sponsors, CLASS_ORDER)
+    filename = f"MOTO-Mayhem-Roster-{datetime.now(timezone.utc):%Y-%m-%d}.xlsx"
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @api_router.get("/admin/registrations")

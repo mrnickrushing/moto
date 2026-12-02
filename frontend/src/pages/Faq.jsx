@@ -16,7 +16,7 @@ const FAQS = [
   },
   {
     q: "How much does it cost to enter?",
-    a: "$100 per rider covers all three events (Barrels, Pole Whipping, Single Stake) plus a custom MOTO Mayhem t-shirt. Pole Whipping is also available as a standalone $50 entry with a cash payout for 1st place.",
+    a: "$100 per rider covers all three events (Barrels, Pole Whipping, Single Stake). Pole Whipping is also available as a standalone $50 entry with a cash payout for 1st place.",
   },
   {
     q: "What classes can my rider enter?",

@@ -11,11 +11,12 @@ import {
   Check,
   ExternalLink,
   Printer,
+  FileSpreadsheet,
   Settings,
   ListOrdered,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import api from "@/lib/api";
+import api, { API } from "@/lib/api";
 import InstallAdminApp from "@/components/InstallAdminApp";
 import { paymentLabel } from "@/lib/roster";
 
@@ -148,6 +149,16 @@ export default function AdminDashboard() {
               </Link>
             )}
             {tab !== "analytics" && (
+              <a
+                href={`${API}/admin/roster.xlsx`}
+                download
+                data-testid="excel-link"
+                className="inline-flex items-center gap-2 font-mono uppercase text-xs tracking-widest px-4 py-2 bg-emerald-400 text-black hover:bg-brand-yellow transition-colors shadow-[3px_3px_0px_#ec4899]"
+              >
+                <FileSpreadsheet size={16} /> Excel
+              </a>
+            )}
+            {tab !== "analytics" && (
               <Link
                 to={`/admin/print/${tab}`}
                 data-testid="print-link"
@@ -188,7 +199,7 @@ export default function AdminDashboard() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-bold text-white">{r.rider_name}</p>
-                      <p className="font-mono text-xs text-zinc-500">Age {r.age} · {r.tshirt_size}</p>
+                      <p className="font-mono text-xs text-zinc-500">Age {r.age}</p>
                     </div>
                     <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-1 border shrink-0 ${r.payment_status === "paid" ? "border-brand-yellow text-brand-yellow" : "border-brand-pink text-brand-pink"}`}>
                       {r.payment_status}
@@ -244,7 +255,7 @@ export default function AdminDashboard() {
                     <tr key={r.id} data-testid={`reg-row-${r.id}`} className="border-t border-ink-800 hover:bg-black/50 transition-colors align-top">
                       <td className="p-4">
                         <p className="font-bold text-white">{r.rider_name}</p>
-                        <p className="font-mono text-xs text-zinc-500">Age {r.age} · {r.tshirt_size}</p>
+                        <p className="font-mono text-xs text-zinc-500">Age {r.age}</p>
                       </td>
                       <td className="p-4 text-sm text-zinc-400">
                         <p className="break-all">{r.email}</p>

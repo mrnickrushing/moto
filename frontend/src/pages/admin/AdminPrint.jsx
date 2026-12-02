@@ -90,7 +90,6 @@ function RegistrationForm({ r }) {
       <div className="grid grid-cols-4 gap-4 mb-4">
         <Field label="Date of Birth" value={r.date_of_birth} />
         <Field label="Age" value={r.age} />
-        <Field label="T-Shirt" value={r.tshirt_size} />
         <Field label="Parent / Guardian" value={r.parent_guardian} />
         <Field label="Email" value={r.email} className="col-span-2" />
         <Field label="Phone" value={r.phone} className="col-span-2" />
