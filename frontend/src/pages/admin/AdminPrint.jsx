@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { Printer, ArrowLeft } from "lucide-react";
 import api from "@/lib/api";
 import { EVENT } from "@/data/rodeo";
+import { paymentLabel } from "@/lib/roster";
 
 const fmtDate = (iso) => {
   if (!iso) return "";
@@ -98,7 +99,7 @@ function RegistrationForm({ r }) {
           value={`${r.emergency_name || ""}${r.emergency_relationship ? ` (${r.emergency_relationship})` : ""} ${r.emergency_phone || ""}`.trim()}
           className="col-span-3"
         />
-        <Field label="Payment" value={r.payment_method === "stripe" ? "Card (online)" : "Venmo / Cash"} />
+        <Field label="Payment" value={paymentLabel(r.payment_method)} />
       </div>
       <div className="mb-4">
         <p className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1">
@@ -132,6 +133,10 @@ function SponsorForm({ s }) {
         <Field label="Email" value={s.email} />
         <Field label="Phone" value={s.phone} />
         <Field label="Submitted" value={fmtDate(s.created_at)} />
+        <Field
+          label="Paid"
+          value={s.total ? `$${s.total} · ${s.payment_status === "paid" ? paymentLabel(s.payment_method) : s.payment_status}` : ""}
+        />
       </div>
       {s.message ? (
         <div className="mb-4">

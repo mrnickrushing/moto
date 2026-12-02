@@ -36,7 +36,7 @@ const FAQS = [
   },
   {
     q: "How do I pay?",
-    a: "Venmo or cash at check-in, or pay by card online when you register — card payments are processed securely through Stripe.",
+    a: "Online when you register, with Venmo, PayPal or a debit/credit card. Payments are handled securely by PayPal, and your spot is registered once the payment goes through.",
   },
   {
     q: "My rider is 4–6 years old (50cc Pee-Wee) — can I be in the arena?",

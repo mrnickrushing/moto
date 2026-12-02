@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, FileDown } from "lucide-react";
 import api from "@/lib/api";
 import { EVENT } from "@/data/rodeo";
-import { groupByClass, rosterTotals, isPaid, money } from "@/lib/roster";
+import { groupByClass, rosterTotals, isPaid, money, paymentLabel } from "@/lib/roster";
 
 // The roster prints in landscape so every column fits on a letter page. The
 // rule is only in the document while this page is open, so the one-page-per-
@@ -110,7 +110,7 @@ function ClassTable({ group }) {
                   {r.emergency_relationship ? ` (${r.emergency_relationship})` : ""}
                   <span className="block whitespace-nowrap">{r.emergency_phone}</span>
                 </td>
-                <td className="py-1 pr-2">{r.payment_method === "stripe" ? "Card" : "Venmo / Cash"}</td>
+                <td className="py-1 pr-2">{paymentLabel(r.payment_method)}</td>
                 <td className="py-1 pr-2 text-right font-extrabold whitespace-nowrap">
                   {isPaid(r) ? `PAID ${money(r.total)}` : `UNPAID ${money(r.total)}`}
                 </td>

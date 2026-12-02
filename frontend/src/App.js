@@ -16,6 +16,7 @@ import Sponsors from "@/pages/Sponsors";
 import SponsorDetail from "@/pages/SponsorDetail";
 import BecomeSponsor from "@/pages/BecomeSponsor";
 import Register from "@/pages/Register";
+import RegisterPay from "@/pages/RegisterPay";
 import Contact from "@/pages/Contact";
 import Faq from "@/pages/Faq";
 import Privacy from "@/pages/Privacy";
@@ -82,6 +83,8 @@ function App() {
             <Route path="/become-a-sponsor" element={<Layout><BecomeSponsor /></Layout>} />
             <Route path="/sponsors/:id" element={<Layout><SponsorDetail /></Layout>} />
             <Route path="/register" element={<Layout><Register /></Layout>} />
+            <Route path="/register/pay/:token" element={<Layout><RegisterPay /></Layout>} />
+            <Route path="/sponsor/pay/:token" element={<Layout><RegisterPay /></Layout>} />
             <Route path="/contact" element={<Layout><Contact /></Layout>} />
             <Route path="/faq" element={<Layout><Faq /></Layout>} />
             <Route path="/privacy" element={<Layout><Privacy /></Layout>} />

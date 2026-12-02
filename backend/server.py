@@ -2,6 +2,7 @@ import hashlib
 import io
 import logging
 import os
+import re
 import secrets
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
@@ -31,6 +32,7 @@ from fastapi import (
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from pydantic import (
     BaseModel,
@@ -58,6 +60,7 @@ from security import (
 )
 
 import emailer
+import paypal
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -448,7 +451,8 @@ class RegistrationCreate(ApiModel):
         str, StringConstraints(min_length=1, max_length=80)
     ]
     emergency_phone: PhoneText
-    payment_method: Literal["stripe", "venmo_cash"]
+    # Kept for older clients; every new registration is paid online first.
+    payment_method: Literal["paypal", "stripe", "venmo_cash"] = "paypal"
 
     @field_validator("date_of_birth")
     @classmethod
@@ -520,13 +524,11 @@ class NotifyNextYearCreate(ApiModel):
     email: EmailStr
 
 
-SponsorTier = Literal[
-    "Champion Buckle Sponsor",
-    "Gold Sponsor",
-    "Silver Sponsor",
-    "Community Partner",
-    "Not sure yet",
-]
+SponsorTier = Literal["Gold Sponsor", "Silver Sponsor", "Custom amount"]
+# The server, not the browser, decides what a fixed tier costs.
+SPONSOR_PRICES = {"Gold Sponsor": 500, "Silver Sponsor": 250}
+SPONSOR_CUSTOM_MIN = 25
+SPONSOR_CUSTOM_MAX = 10_000
 
 
 class SponsorInquiryCreate(ApiModel):
@@ -534,8 +536,25 @@ class SponsorInquiryCreate(ApiModel):
     contact_name: NameText
     email: EmailStr
     phone: PhoneText
-    tier: SponsorTier = "Not sure yet"
+    tier: SponsorTier
+    # Whole dollars; only read for "Custom amount", ignored for fixed tiers.
+    amount: Optional[int] = None
     message: Annotated[str, StringConstraints(max_length=4000)] = ""
+
+    @model_validator(mode="after")
+    def custom_needs_amount(self):
+        if self.tier != "Custom amount":
+            self.amount = None
+        elif self.amount is None or not (
+            SPONSOR_CUSTOM_MIN <= self.amount <= SPONSOR_CUSTOM_MAX
+        ):
+            raise ValueError(
+                f"Enter an amount between ${SPONSOR_CUSTOM_MIN} and ${SPONSOR_CUSTOM_MAX:,}"
+            )
+        return self
+
+    def price(self) -> int:
+        return SPONSOR_PRICES.get(self.tier) or int(self.amount)
 
 
 class RegistrationUpdate(ApiModel):
@@ -938,32 +957,226 @@ async def _send_registration_emails(reg: dict) -> None:
         logger.exception("Failed to build/send organizer registration email")
 
 
+# A registration is held while the rider pays and only becomes real once
+# PayPal confirms the payment: no admin list, roster, count or email sees it
+# before then. Held ones that are never paid are deleted by MongoDB after a day
+# (TTL index on expires_at, created at startup).
+AWAITING_PAYMENT = "awaiting_payment"
+CONFIRMED = {"status": {"$ne": AWAITING_PAYMENT}}
+HOLD_HOURS = 24
+CHECKOUT_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
+PAYPAL_ORDER_RE = re.compile(r"^[A-Z0-9]{8,36}$")
+
+
+class CheckoutTokenBody(ApiModel):
+    token: Annotated[str, StringConstraints(min_length=20, max_length=64)]
+
+
+def _hold_expiry() -> datetime:
+    return datetime.now(timezone.utc) + timedelta(hours=HOLD_HOURS)
+
+
+def _held_collections():
+    # Everything paid through the checkout: rider entries and sponsorships.
+    return (("registration", db.registrations), ("sponsor", db.sponsor_inquiries))
+
+
+async def _held(token: str):
+    """(kind, collection, document) for a checkout token."""
+    if CHECKOUT_TOKEN_RE.match(token or ""):
+        for kind, coll in _held_collections():
+            doc = await coll.find_one({"checkout_token": token})
+            if doc:
+                return kind, coll, doc
+    raise HTTPException(
+        status_code=404,
+        detail="This checkout expired or was not found. Please fill in the form again.",
+    )
+
+
 @api_router.post("/registrations")
 async def create_registration(
     body: RegistrationCreate,
-    background: BackgroundTasks,
     _rate_limit: None = Depends(registration_limiter),
 ):
     entries = len(body.classes)
     if entries < 1:
         raise HTTPException(status_code=400, detail="Select at least one class")
+    now = datetime.now(timezone.utc).isoformat()
     doc = body.model_dump()
+    token = secrets.token_urlsafe(24)
     doc.update(
         {
+            "payment_method": "paypal",
             "entries": entries,
             "total": entries * ENTRY_PRICE,
+            "status": AWAITING_PAYMENT,
             "payment_status": "pending",
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "checkout_token": token,
+            "paypal_order_ids": [],
+            "expires_at": _hold_expiry(),
+            "created_at": now,
+            "updated_at": now,
         }
     )
     result = await db.registrations.insert_one(doc)
-    background.add_task(_send_registration_emails, dict(doc))
     return {
         "id": str(result.inserted_id),
+        "checkout_token": token,
         "entries": entries,
         "total": entries * ENTRY_PRICE,
     }
+
+
+@api_router.get("/payments/config")
+async def payments_config():
+    return {
+        "paypal_client_id": paypal.client_id() if paypal.configured() else None,
+        "currency": "USD",
+    }
+
+
+@api_router.get("/registrations/checkout/{token}")
+async def checkout_summary(
+    token: str, _rate_limit: None = Depends(payment_status_limiter)
+):
+    kind, _coll, doc = await _held(token)
+    common = {
+        "kind": kind,
+        "total": doc.get("total"),
+        "status": doc.get("status", "confirmed"),
+        "payment_status": doc.get("payment_status"),
+        "payment_method": doc.get("payment_method"),
+    }
+    if kind == "sponsor":
+        return {
+            **common,
+            "business_name": doc.get("business_name"),
+            "contact_name": doc.get("contact_name"),
+            "tier": doc.get("tier"),
+        }
+    return {
+        **common,
+        "rider_name": doc.get("rider_name"),
+        "classes": doc.get("classes", []),
+        "entries": doc.get("entries"),
+    }
+
+
+@api_router.post("/payments/paypal/orders")
+async def paypal_create_order(
+    body: CheckoutTokenBody, _rate_limit: None = Depends(checkout_limiter)
+):
+    if not paypal.configured():
+        raise HTTPException(status_code=503, detail="Online payment is not set up yet")
+    kind, coll, reg = await _held(body.token)
+    if reg.get("status") != AWAITING_PAYMENT:
+        raise HTTPException(status_code=409, detail="This is already paid")
+    if kind == "sponsor":
+        description = f"{emailer.EVENT_NAME} {reg.get('tier', 'sponsorship')} - {reg.get('business_name', '')}"
+    else:
+        entries = int(reg.get("entries", 1))
+        description = f"{emailer.EVENT_NAME} entry - {reg.get('rider_name', '')} ({entries} class{'es' if entries != 1 else ''})"
+    try:
+        order = await paypal.create_order(
+            reference=str(reg["_id"]),
+            amount=reg["total"],
+            description=description,
+            brand=emailer.EVENT_NAME,
+        )
+    except paypal.PayPalError:
+        logger.exception("PayPal order creation failed")
+        raise HTTPException(status_code=502, detail="PayPal is not answering. Please try again.")
+    await coll.update_one(
+        {"_id": reg["_id"], "status": AWAITING_PAYMENT},
+        {
+            "$push": {"paypal_order_ids": order["id"]},
+            # Paying can take a while; keep the hold alive while it does.
+            "$set": {"expires_at": _hold_expiry(), "updated_at": datetime.now(timezone.utc).isoformat()},
+        },
+    )
+    return {"id": order["id"]}
+
+
+@api_router.post("/payments/paypal/orders/{order_id}/capture")
+async def paypal_capture_order(
+    order_id: str,
+    body: CheckoutTokenBody,
+    background: BackgroundTasks,
+    _rate_limit: None = Depends(checkout_limiter),
+):
+    if not paypal.configured():
+        raise HTTPException(status_code=503, detail="Online payment is not set up yet")
+    if not PAYPAL_ORDER_RE.match(order_id or ""):
+        raise HTTPException(status_code=400, detail="Invalid order")
+    kind, coll, reg = await _held(body.token)
+    if order_id not in (reg.get("paypal_order_ids") or []):
+        raise HTTPException(status_code=404, detail="Order not found for this checkout")
+    if reg.get("status") != AWAITING_PAYMENT:
+        return {"status": reg.get("status"), "payment_status": reg.get("payment_status"), "payment_method": reg.get("payment_method")}
+
+    try:
+        result = paypal.summarize(await paypal.capture_order(order_id))
+    except paypal.PayPalError as e:
+        if e.issue == "INSTRUMENT_DECLINED":
+            # The buttons send the rider back to pick another way to pay.
+            raise HTTPException(status_code=402, detail="INSTRUMENT_DECLINED")
+        logger.exception("PayPal capture failed for order %s", order_id)
+        raise HTTPException(status_code=502, detail="The payment could not be completed. You have not been charged.")
+
+    expected = paypal.money(reg["total"])
+    if (
+        result["reference"] != str(reg["_id"])
+        or result["currency"] != "USD"
+        or result["value"] != expected
+    ):
+        # Cannot happen with orders this server created; if it ever does, money
+        # may have moved, so it is logged loudly for the organizer to sort out.
+        logger.error(
+            "PayPal capture mismatch for %s %s: %s (expected %s USD)", kind,
+            reg["_id"], result, expected,
+        )
+        raise HTTPException(status_code=409, detail="Payment did not match this registration. Please contact the organizer.")
+
+    if result["capture_status"] == "COMPLETED":
+        payment_status = "paid"
+    elif result["capture_status"] == "PENDING":
+        # PayPal is still clearing it (rare). The spot is held as registered
+        # and the organizer sees it as pending.
+        payment_status = "pending"
+    else:
+        raise HTTPException(status_code=402, detail="INSTRUMENT_DECLINED")
+
+    now = datetime.now(timezone.utc).isoformat()
+    updates = {
+        "status": "confirmed",
+        "payment_status": payment_status,
+        "payment_method": result["method"],
+        "paypal_order_id": order_id,
+        "paypal_capture_id": result["capture_id"],
+        "paid_at": now if payment_status == "paid" else None,
+        "updated_at": now,
+    }
+    confirmed = await coll.find_one_and_update(
+        {"_id": reg["_id"], "status": AWAITING_PAYMENT},
+        {"$set": updates, "$unset": {"expires_at": ""}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if confirmed is None:
+        current = await coll.find_one({"_id": reg["_id"]})
+        if current is None:
+            # The hold expired in the moment between paying and saving: the
+            # money is taken, so the registration is written back.
+            reg.update(updates)
+            reg.pop("expires_at", None)
+            await coll.insert_one(reg)
+            confirmed = reg
+        else:
+            # Another tab finished first; nothing more to do.
+            return {"status": current.get("status"), "payment_status": current.get("payment_status"), "payment_method": current.get("payment_method")}
+    send = _send_sponsor_emails if kind == "sponsor" else _send_registration_emails
+    background.add_task(send, dict(confirmed))
+    return {"status": "confirmed", "payment_status": payment_status, "payment_method": result["method"]}
 
 
 @api_router.post("/contact")
@@ -999,14 +1212,29 @@ async def _send_sponsor_emails(inq: dict) -> None:
 @api_router.post("/sponsor-inquiry")
 async def create_sponsor_inquiry(
     body: SponsorInquiryCreate,
-    background: BackgroundTasks,
     _rate_limit: None = Depends(sponsor_limiter),
 ):
+    # Held like a registration: it only reaches the organizer once paid.
+    now = datetime.now(timezone.utc).isoformat()
     doc = body.model_dump()
-    doc["created_at"] = datetime.now(timezone.utc).isoformat()
+    total = body.price()
+    token = secrets.token_urlsafe(24)
+    doc.update(
+        {
+            "amount": total,
+            "total": total,
+            "status": AWAITING_PAYMENT,
+            "payment_status": "pending",
+            "payment_method": "paypal",
+            "checkout_token": token,
+            "paypal_order_ids": [],
+            "expires_at": _hold_expiry(),
+            "created_at": now,
+            "updated_at": now,
+        }
+    )
     await db.sponsor_inquiries.insert_one(doc)
-    background.add_task(_send_sponsor_emails, dict(doc))
-    return {"message": "Thanks! We'll be in touch about backing the mayhem."}
+    return {"checkout_token": token, "total": total}
 
 
 @api_router.post("/notify-next-year")
@@ -1238,13 +1466,13 @@ def _clean(doc: dict) -> dict:
 
 @api_router.get("/admin/registrations")
 async def admin_list_registrations(admin: dict = Depends(get_current_admin)):
-    docs = await db.registrations.find().sort("created_at", -1).to_list(1000)
+    docs = await db.registrations.find(CONFIRMED).sort("created_at", -1).to_list(1000)
     return [_clean(d) for d in docs]
 
 
 @api_router.get("/admin/stats")
 async def admin_stats(admin: dict = Depends(get_current_admin)):
-    docs = await db.registrations.find().to_list(2000)
+    docs = await db.registrations.find(CONFIRMED).to_list(2000)
     total_riders = len(docs)
     paid = [d for d in docs if d.get("payment_status") == "paid"]
     total_entries = sum(int(d.get("entries", 0)) for d in docs)
@@ -1309,7 +1537,7 @@ async def admin_list_contacts(admin: dict = Depends(get_current_admin)):
 
 @api_router.get("/admin/sponsor-inquiries")
 async def admin_list_sponsor_inquiries(admin: dict = Depends(get_current_admin)):
-    docs = await db.sponsor_inquiries.find().sort("created_at", -1).to_list(1000)
+    docs = await db.sponsor_inquiries.find(CONFIRMED).sort("created_at", -1).to_list(1000)
     return [_clean(d) for d in docs]
 
 
@@ -1483,6 +1711,11 @@ async def on_startup():
     await db.users.create_index("email", unique=True)
     await db.payment_transactions.create_index("session_id", unique=True, sparse=True)
     await db.registrations.create_index("created_at")
+    await db.registrations.create_index("checkout_token", unique=True, sparse=True)
+    # Deletes held registrations nobody paid for; confirmed ones have no expires_at.
+    await db.registrations.create_index("expires_at", expireAfterSeconds=0)
+    await db.sponsor_inquiries.create_index("checkout_token", unique=True, sparse=True)
+    await db.sponsor_inquiries.create_index("expires_at", expireAfterSeconds=0)
     await db.contacts.create_index("created_at")
     await db.sponsor_inquiries.create_index("created_at")
     await seed_admin()

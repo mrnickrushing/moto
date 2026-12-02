@@ -17,6 +17,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/api";
 import InstallAdminApp from "@/components/InstallAdminApp";
+import { paymentLabel } from "@/lib/roster";
 
 // Lazy-loaded so recharts (and everything AdminAnalyticsTab pulls in) ships
 // as its own chunk, fetched only when an admin opens this tab — public site
@@ -204,7 +205,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="mt-3 flex items-center justify-between">
                     <p className="font-mono font-bold text-brand-yellow">
-                      ${r.total} <span className="text-[10px] uppercase text-zinc-500">{r.payment_method === "stripe" ? "Card" : "Venmo/Cash"}</span>
+                      ${r.total} <span className="text-[10px] uppercase text-zinc-500">{paymentLabel(r.payment_method)}</span>
                     </p>
                     <div className="flex items-center gap-2">
                       <button
@@ -255,7 +256,7 @@ export default function AdminDashboard() {
                         ))}
                       </td>
                       <td className="p-4 font-mono text-xs uppercase text-zinc-400">
-                        {r.payment_method === "stripe" ? "Card" : "Venmo/Cash"}
+                        {paymentLabel(r.payment_method)}
                       </td>
                       <td className="p-4 text-right font-mono font-bold text-brand-yellow">${r.total}</td>
                       <td className="p-4">
@@ -302,6 +303,7 @@ export default function AdminDashboard() {
                   <th className="p-4">Business</th>
                   <th className="p-4">Contact</th>
                   <th className="p-4">Tier</th>
+                  <th className="p-4 text-right">Paid</th>
                   <th className="p-4">Message</th>
                 </tr>
               </thead>
@@ -315,6 +317,18 @@ export default function AdminDashboard() {
                       <p className="font-mono text-xs">{s.phone}</p>
                     </td>
                     <td className="p-4 font-mono text-xs uppercase text-brand-pink">{s.tier}</td>
+                    <td className="p-4 text-right font-mono">
+                      {s.total ? (
+                        <>
+                          <span className="font-bold text-brand-yellow">${s.total}</span>
+                          <span className="block text-[10px] uppercase text-zinc-500">
+                            {s.payment_status === "paid" ? paymentLabel(s.payment_method) : s.payment_status}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-zinc-600">—</span>
+                      )}
+                    </td>
                     <td className="p-4 text-sm text-zinc-300 max-w-[360px] whitespace-pre-wrap">{s.message || "—"}</td>
                   </tr>
                 ))}

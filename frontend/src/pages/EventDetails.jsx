@@ -45,7 +45,7 @@ export default function EventDetails() {
     "One entry per class, but riders may enter multiple classes if age and bike qualify. Only one rider on course at a time.",
     "Scoring: each event is timed and all three times are combined into a cumulative time. Top 3 in each class place 1st–3rd, and 1st place wins a custom championship buckle.",
     "Penalties: +5 seconds for each barrel or cone knocked over, +10 seconds for going off course.",
-    "Payment is Venmo or cash at check-in — due when you arrive.",
+    "Pay online when you register: Venmo, PayPal or card. Your spot counts once it's paid.",
     `Pre-registration forms are due by ${EVENT.regDeadline}.`,
   ];
 
