@@ -32,7 +32,9 @@ const FAQS = [
   },
   {
     q: "How do I register?",
-    a: `Head to the Register page and fill out the rider registration form. Pre-registration closed ${EVENT.regDeadline} — email us at ${EVENT.email} to check day-of availability.`,
+    a: `Head to the Register page, fill out the rider registration form and pay online with Venmo, PayPal or card — your spot counts once it's paid.${
+      EVENT.regDeadline ? ` Pre-registration closes ${EVENT.regDeadline}.` : ""
+    } Questions? Email us at ${EVENT.email}.`,
   },
   {
     q: "How do I pay?",

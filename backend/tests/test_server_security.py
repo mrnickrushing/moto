@@ -26,7 +26,7 @@ def valid_registration():
     return {
         "rider_name": "Test Rider",
         "date_of_birth": "2010-05-01",
-        "age": 15,
+        "age": 16,
         "tshirt_size": "Adult M",
         "classes": ["TEEN Teen Class (13–17 yrs)"],
         "parent_guardian": "Test Parent",

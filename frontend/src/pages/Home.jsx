@@ -32,7 +32,7 @@ const RACE_FACTS = [
 ];
 
 const QUICK_INFO = [
-  { icon: CalendarDays, label: "Race Day", value: "July 25, 2026", accent: "text-brand-yellow" },
+  { icon: CalendarDays, label: "Race Day", value: EVENT.date, accent: "text-brand-yellow" },
   { icon: MapPin, label: "The Arena", value: "Ed Hughes Memorial Arena", accent: "text-brand-cyan" },
   { icon: Clock3, label: "First Call", value: "Check-in at 9:00 AM", accent: "text-brand-pink" },
 ];

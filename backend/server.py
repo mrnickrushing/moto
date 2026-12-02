@@ -379,6 +379,10 @@ PasswordText = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 # New/changed admin passwords must meet the same strength floor as ADMIN_PASSWORD.
 StrongPasswordText = Annotated[str, StringConstraints(min_length=14, max_length=256)]
 
+# AMA rule: age on January 1 of the event year (January 30, 2027) sets the
+# classes. Keep in step with EVENT.ageCutoff in frontend/src/data/rodeo.js.
+AGE_CUTOFF = date(2027, 1, 1)
+
 # In the order the site lists them; the roster follows it.
 CLASS_ORDER = [
     "50cc Pee-Wee (4–6 yrs)",
@@ -494,14 +498,16 @@ class RegistrationCreate(ApiModel):
     @model_validator(mode="after")
     def validate_age_and_guardian(self):
         birth_date = date.fromisoformat(self.date_of_birth)
-        cutoff = date(2026, 1, 1)
+        cutoff = AGE_CUTOFF
         calculated_age = (
             cutoff.year
             - birth_date.year
             - ((cutoff.month, cutoff.day) < (birth_date.month, birth_date.day))
         )
         if self.age != calculated_age:
-            raise ValueError("Age must match the rider's age on January 1, 2026")
+            raise ValueError(
+                f"Age must match the rider's age on {AGE_CUTOFF:%B} 1, {AGE_CUTOFF.year}"
+            )
         if self.age < 18 and not self.parent_guardian:
             raise ValueError("Parent or guardian is required for riders under 18")
         return self

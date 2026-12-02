@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 # Config (all optional; read at call time so env changes need only a restart)
 # ----------------------------------------------------------------------------
 EVENT_NAME = "MOTO Mayhem Rodeo"
-EVENT_DATE = os.environ.get("EVENT_DATE", "July 25, 2026")
+EVENT_DATE = os.environ.get("EVENT_DATE", "January 30, 2027")
 EVENT_VENUE = os.environ.get("EVENT_VENUE", "Ed Hughes Memorial Arena, Ione, CA")
 EVENT_SCHEDULE = "Check-in 9:00 AM · Safety meeting · Ride at Noon"
 

@@ -3,11 +3,17 @@ export const EVENT = {
   tagline: "Ride Hard • Cause Mayhem • Have Fun",
   location: "Ed Hughes Memorial Arena",
   city: "Ione, CA",
-  date: "July 25, 2026",
-  dateISO: "2026-07-25T09:00:00-07:00",
+  date: "January 30, 2027",
+  dateISO: "2027-01-30T09:00:00-08:00",
+  // AMA rule: a rider's age on January 1 of the event year sets their classes.
+  // The server checks the same date (AGE_CUTOFF in backend/server.py).
+  ageCutoff: "January 1, 2027",
+  ageCutoffShort: "Jan 1, 2027",
   price: 100,
   email: "MotoMayhemRodeo@yahoo.com",
-  regDeadline: "July 13, 2026",
+  // Not announced yet for January 30. Set it (e.g. "January 18, 2027") and the
+  // banner, register page, rules and FAQ show it again.
+  regDeadline: null,
   facebook: "https://www.facebook.com/profile.php?id=61590379212637",
 };
 
