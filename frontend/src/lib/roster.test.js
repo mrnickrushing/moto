@@ -1,0 +1,55 @@
+import { CLASSES } from "../data/rodeo";
+import { classLabel, groupByClass, rosterTotals } from "./roster";
+
+const peewee = classLabel(CLASSES[0]);
+const teen = classLabel(CLASSES.find((c) => c.id === "teen"));
+
+const reg = (name, classes, paid, extra = {}) => ({
+  id: name,
+  rider_name: name,
+  classes,
+  entries: classes.length,
+  total: classes.length * 100,
+  payment_status: paid ? "paid" : "pending",
+  ...extra,
+});
+
+test("class names match what the API accepts", () => {
+  // Same strings as ALLOWED_CLASSES in backend/server.py.
+  expect(CLASSES.map(classLabel)).toEqual([
+    "50cc Pee-Wee (4–6 yrs)",
+    "50cc Junior (7–8 yrs)",
+    "65cc Class A (7–9 yrs)",
+    "65cc Class B (10–12 yrs)",
+    "85cc Class A (8–10 yrs)",
+    "85cc Class B (11–12 yrs)",
+    "110cc Open (12 & Under)",
+    "TEEN Teen Class (13–17 yrs)",
+    "ADULT Adult Class (18 & Over)",
+  ]);
+});
+
+test("riders are grouped by class in site order, A-Z, and listed under every class they entered", () => {
+  const groups = groupByClass([
+    reg("zoe", [teen], true),
+    reg("Adam", [teen, peewee], false),
+    reg("bea", [peewee], true),
+  ]);
+  expect(groups).toHaveLength(CLASSES.length);
+  expect(groups[0].riders.map((r) => r.rider_name)).toEqual(["Adam", "bea"]);
+  const teenGroup = groups.find((g) => g.key === teen);
+  expect(teenGroup.riders.map((r) => r.rider_name)).toEqual(["Adam", "zoe"]);
+  expect(groups.find((g) => g.cls.id === "adult").riders).toEqual([]);
+});
+
+test("a class the site no longer lists goes to Other instead of disappearing", () => {
+  const groups = groupByClass([reg("old", ["250cc Vintage"], false)]);
+  const other = groups[groups.length - 1];
+  expect(other.key).toBe("Other");
+  expect(other.riders.map((r) => r.rider_name)).toEqual(["old"]);
+});
+
+test("totals count each rider once and split paid from owed", () => {
+  const t = rosterTotals([reg("a", [teen, peewee], true), reg("b", [teen], false), reg("c", [peewee], false)]);
+  expect(t).toEqual({ riders: 3, entries: 4, paid: 200, owed: 200, paidRiders: 1, unpaidRiders: 2 });
+});

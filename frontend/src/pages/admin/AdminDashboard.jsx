@@ -12,9 +12,11 @@ import {
   ExternalLink,
   Printer,
   Settings,
+  ListOrdered,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/api";
+import InstallAdminApp from "@/components/InstallAdminApp";
 
 // Lazy-loaded so recharts (and everything AdminAnalyticsTab pulls in) ships
 // as its own chunk, fetched only when an admin opens this tab — public site
@@ -108,22 +110,23 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-5">
             <span className="font-mono text-xs text-zinc-500 hidden sm:inline">{user?.email}</span>
             <Link data-testid="admin-settings-link" to="/admin/settings" className="flex items-center gap-2 font-mono uppercase text-xs tracking-widest text-zinc-300 hover:text-brand-cyan transition-colors">
-              <Settings size={16} /> Settings
+              <Settings size={16} /> <span className="hidden sm:inline">Settings</span>
             </Link>
             <button data-testid="admin-logout" onClick={doLogout} className="flex items-center gap-2 font-mono uppercase text-xs tracking-widest text-zinc-300 hover:text-brand-pink transition-colors">
-              <LogOut size={16} /> Logout
+              <LogOut size={16} /> <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
         </div>
       </header>
 
       <main className="max-w-[1600px] mx-auto px-5 sm:px-8 py-10">
+        <InstallAdminApp />
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5 mb-8">
           <h1 className="font-display uppercase text-5xl sm:text-6xl leading-none">
             {tab === "registrations" ? "Registrations" : tab === "sponsors" ? "Sponsors" : "Analytics"}
           </h1>
-          <div className="flex items-center gap-3">
-            <div className="flex border-2 border-ink-800">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex border-2 border-ink-800 overflow-x-auto">
               <button data-testid="tab-registrations" onClick={() => setTab("registrations")} className={tabBtn(tab === "registrations")}>
                 Registrations ({regs.length})
               </button>
@@ -134,13 +137,22 @@ export default function AdminDashboard() {
                 Analytics
               </button>
             </div>
+            {tab === "registrations" && (
+              <Link
+                to="/admin/roster"
+                data-testid="roster-link"
+                className="inline-flex items-center gap-2 font-mono uppercase text-xs tracking-widest px-4 py-2 bg-brand-cyan text-black hover:bg-brand-yellow transition-colors shadow-[3px_3px_0px_#ec4899]"
+              >
+                <ListOrdered size={16} /> Roster PDF
+              </Link>
+            )}
             {tab !== "analytics" && (
               <Link
                 to={`/admin/print/${tab}`}
                 data-testid="print-link"
                 className="inline-flex items-center gap-2 font-mono uppercase text-xs tracking-widest px-4 py-2 bg-brand-yellow text-black hover:bg-brand-cyan transition-colors shadow-[3px_3px_0px_#ec4899]"
               >
-                <Printer size={16} /> Print {tab === "registrations" ? "Riders" : "Sponsors"}
+                <Printer size={16} /> {tab === "registrations" ? "Rider Forms" : "Print Sponsors"}
               </Link>
             )}
           </div>
@@ -168,7 +180,52 @@ export default function AdminDashboard() {
               <p className="font-mono uppercase tracking-widest text-zinc-500">No registrations yet.</p>
             </div>
           ) : (
-            <div className="border-2 border-ink-800 overflow-x-auto" data-testid="registrations-table">
+            <>
+            <ul className="sm:hidden space-y-3" data-testid="registrations-cards">
+              {regs.map((r) => (
+                <li key={r.id} className="border-2 border-ink-800 bg-black p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-bold text-white">{r.rider_name}</p>
+                      <p className="font-mono text-xs text-zinc-500">Age {r.age} · {r.tshirt_size}</p>
+                    </div>
+                    <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-1 border shrink-0 ${r.payment_status === "paid" ? "border-brand-yellow text-brand-yellow" : "border-brand-pink text-brand-pink"}`}>
+                      {r.payment_status}
+                    </span>
+                  </div>
+                  <div className="mt-3 space-y-0.5">
+                    {(r.classes || []).map((c, i) => (
+                      <span key={i} className="block font-mono text-xs text-zinc-300">{c}</span>
+                    ))}
+                  </div>
+                  <div className="mt-3 text-sm text-zinc-400">
+                    <a href={`tel:${r.phone}`} className="font-mono text-xs text-brand-cyan">{r.phone}</a>
+                    <p className="break-all text-xs">{r.email}</p>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between">
+                    <p className="font-mono font-bold text-brand-yellow">
+                      ${r.total} <span className="text-[10px] uppercase text-zinc-500">{r.payment_method === "stripe" ? "Card" : "Venmo/Cash"}</span>
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => togglePaid(r)}
+                        className="h-10 px-3 border-2 border-ink-800 flex items-center gap-2 font-mono uppercase text-[10px] tracking-widest hover:border-brand-yellow hover:text-brand-yellow transition-colors"
+                      >
+                        <Check size={16} /> {r.payment_status === "paid" ? "Unpay" : "Paid"}
+                      </button>
+                      <button
+                        onClick={() => remove(r.id)}
+                        title="Delete"
+                        className="w-10 h-10 border-2 border-ink-800 flex items-center justify-center hover:border-brand-pink hover:text-brand-pink transition-colors"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden sm:block border-2 border-ink-800 overflow-x-auto" data-testid="registrations-table">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-black font-mono uppercase text-[10px] tracking-[0.2em] text-zinc-500">
@@ -231,6 +288,7 @@ export default function AdminDashboard() {
                 </tbody>
               </table>
             </div>
+            </>
           )
         ) : sponsors.length === 0 ? (
           <div className="border-2 border-ink-800 p-16 text-center">

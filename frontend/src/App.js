@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "@/context/AuthContext";
 import Layout from "@/components/Layout";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import AdminAppMeta from "@/components/AdminAppMeta";
 import { trackPageview } from "@/lib/analytics";
 
 import Home from "@/pages/Home";
@@ -26,6 +27,7 @@ import AdminResetPassword from "@/pages/admin/AdminResetPassword";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
 import AdminSettings from "@/pages/admin/AdminSettings";
 import AdminPrint from "@/pages/admin/AdminPrint";
+import AdminRoster from "@/pages/admin/AdminRoster";
 import NotFound from "@/pages/NotFound";
 
 function ScrollToTop() {
@@ -70,6 +72,7 @@ function App() {
           <SmoothScroll />
           <ScrollToTop />
           <PageviewTracker />
+          <AdminAppMeta />
           <Toaster theme="dark" position="top-right" richColors />
           <Routes>
             <Route path="/" element={<Layout><Home /></Layout>} />
@@ -100,6 +103,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <AdminSettings />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/roster"
+              element={
+                <ProtectedRoute>
+                  <AdminRoster />
                 </ProtectedRoute>
               }
             />
