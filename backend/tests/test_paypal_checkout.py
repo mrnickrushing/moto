@@ -36,7 +36,7 @@ def rider(**over):
     body = {
         "rider_name": "Test Rider",
         "date_of_birth": "2014-05-01",
-        "age": 11,
+        "age": 12,
         "tshirt_size": "YL",
         "classes": ["65cc Class B (10–12 yrs)", "110cc Open (12 & Under)"],
         "parent_guardian": "Test Parent",

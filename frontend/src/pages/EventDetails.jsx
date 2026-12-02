@@ -40,14 +40,14 @@ export default function EventDetails() {
     "All riders must wear a dirt bike helmet, boots, pants, and a long sleeve shirt. Gear inspections happen at check-in.",
     "All riders and parents must attend the mandatory 10:00 AM safety meeting.",
     "Riders must wear their back number the entire event — assigned and provided at check-in.",
-    "AMA age rule applies: rider's age as of January 1, 2026 determines which class(es) they qualify for.",
+    `AMA age rule applies: rider's age as of ${EVENT.ageCutoff} determines which class(es) they qualify for.`,
     "Parents are only allowed in the arena for the 50cc (4–6) class.",
     "One entry per class, but riders may enter multiple classes if age and bike qualify. Only one rider on course at a time.",
     "Scoring: each event is timed and all three times are combined into a cumulative time. Top 3 in each class place 1st–3rd, and 1st place wins a custom championship buckle.",
     "Penalties: +5 seconds for each barrel or cone knocked over, +10 seconds for going off course.",
     "Pay online when you register: Venmo, PayPal or card. Your spot counts once it's paid.",
-    `Pre-registration forms are due by ${EVENT.regDeadline}.`,
-  ];
+    EVENT.regDeadline && `Pre-registration forms are due by ${EVENT.regDeadline}.`,
+  ].filter(Boolean);
 
   return (
     <div data-testid="event-page">

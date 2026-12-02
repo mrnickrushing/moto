@@ -38,7 +38,7 @@ export default function Header() {
             <span key={copy} className="flex items-center">
               {Array.from({ length: 4 }).map((_, i) => (
                 <span key={i} className="flex items-center">
-                  <span className="px-4">Pre-registration closes {EVENT.regDeadline}</span>
+                  <span className="px-4">{EVENT.regDeadline ? `Pre-registration closes ${EVENT.regDeadline}` : `Next ride ${EVENT.date}`}</span>
                   <span>◆</span>
                   <span className="px-4">Ione, California</span>
                   <span>◆</span>

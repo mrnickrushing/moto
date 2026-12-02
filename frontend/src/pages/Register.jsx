@@ -70,7 +70,7 @@ export default function Register() {
             </h1>
             <p className="text-zinc-400 text-lg mt-6 max-w-2xl">
               ${EVENT.price} per entry · 3 events (Barrels · Poles · Single Stake).
-              Pre-registration due {EVENT.regDeadline}.
+              {EVENT.regDeadline ? ` Pre-registration due ${EVENT.regDeadline}.` : ` Race day is ${EVENT.date}.`}
             </p>
           </Reveal>
         </div>
@@ -123,7 +123,7 @@ export default function Register() {
                   <input id="rider-dob" data-testid="rider-dob" autoComplete="bday" required value={form.date_of_birth} onChange={set("date_of_birth")} className={field} placeholder="MM/DD/YYYY" />
                 </div>
                 <div>
-                  <label htmlFor="rider-age" className={labelCls}>Age (as of Jan 1, 2026)</label>
+                  <label htmlFor="rider-age" className={labelCls}>Age (as of {EVENT.ageCutoffShort})</label>
                   <input id="rider-age" data-testid="rider-age" inputMode="numeric" required value={form.age} onChange={set("age")} className={field} placeholder="e.g. 9" />
                 </div>
                 <div>

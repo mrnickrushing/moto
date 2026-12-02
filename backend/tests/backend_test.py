@@ -79,8 +79,7 @@ def _reg_payload(classes=None, payment_method="venmo_cash"):
     return {
         "rider_name": "TEST_Rider",
         "date_of_birth": "2010-05-01",
-        "age": "15",
-        "tshirt_size": "Adult M",
+        "age": "16",
         "classes": classes,
         "parent_guardian": "TEST_Parent",
         "email": "test_rider@example.com",

@@ -21,7 +21,7 @@ export default function Privacy() {
             <h1 className="font-display uppercase text-6xl sm:text-8xl leading-[0.85]">
               Privacy <span className="text-brand-cyan">Policy</span>
             </h1>
-            <p className="text-zinc-500 text-sm mt-6 font-mono uppercase tracking-widest">Last updated July 2026</p>
+            <p className="text-zinc-500 text-sm mt-6 font-mono uppercase tracking-widest">Last updated December 2026</p>
           </Reveal>
         </div>
       </section>
