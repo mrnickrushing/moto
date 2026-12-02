@@ -5,13 +5,12 @@ import { ArrowRight, Check, Lock } from "lucide-react";
 import { Reveal } from "@/components/motion";
 import Kicker from "@/components/Kicker";
 import api, { formatApiErrorDetail } from "@/lib/api";
-import { CLASSES, TSHIRT_SIZES, EVENT, accentClass } from "@/data/rodeo";
+import { CLASSES, EVENT, accentClass } from "@/data/rodeo";
 
 const empty = {
   rider_name: "",
   date_of_birth: "",
   age: "",
-  tshirt_size: "",
   parent_guardian: "",
   email: "",
   phone: "",
@@ -38,10 +37,6 @@ export default function Register() {
     e.preventDefault();
     if (selected.length < 1) {
       toast.error("Select at least one class to enter.");
-      return;
-    }
-    if (!form.tshirt_size) {
-      toast.error("Pick a t-shirt size.");
       return;
     }
     setLoading(true);
@@ -74,7 +69,7 @@ export default function Register() {
               Lock Your <span className="text-brand-pink">Spot</span>
             </h1>
             <p className="text-zinc-400 text-lg mt-6 max-w-2xl">
-              ${EVENT.price} per entry · 3 events (Barrels · Poles · Single Stake) + custom t-shirt.
+              ${EVENT.price} per entry · 3 events (Barrels · Poles · Single Stake).
               Pre-registration due {EVENT.regDeadline}.
             </p>
           </Reveal>
@@ -130,15 +125,6 @@ export default function Register() {
                 <div>
                   <label htmlFor="rider-age" className={labelCls}>Age (as of Jan 1, 2026)</label>
                   <input id="rider-age" data-testid="rider-age" inputMode="numeric" required value={form.age} onChange={set("age")} className={field} placeholder="e.g. 9" />
-                </div>
-                <div>
-                  <label htmlFor="tshirt-size" className={labelCls}>T-Shirt Size</label>
-                  <select id="tshirt-size" data-testid="tshirt-size" value={form.tshirt_size} onChange={set("tshirt_size")} className={field}>
-                    <option value="">Select size</option>
-                    {TSHIRT_SIZES.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
                 </div>
                 <div>
                   <label htmlFor="parent-guardian" className={labelCls}>Parent / Guardian</label>

@@ -6,9 +6,9 @@ import {
   CalendarDays,
   Clock3,
   Flag,
+  Gauge,
   MapPin,
   ShieldCheck,
-  Shirt,
   Trophy,
   ZoomIn,
   Zap,
@@ -26,7 +26,7 @@ import { EVENT, EVENTS, IMAGES, SPONSORS, FLYERS, accentClass } from "@/data/rod
 
 const RACE_FACTS = [
   { value: "3", label: "Events", icon: Flag },
-  { value: "1", label: "Custom T-shirt", icon: Shirt },
+  { value: "9", label: "Classes", icon: Gauge },
   { value: "$", label: "Cash Payout", icon: Trophy },
   { value: "1", label: "Champion Buckle", icon: Zap },
 ];
@@ -46,7 +46,7 @@ const CHAPTERS = [
   {
     num: "02",
     title: "Three Runs. One Entry.",
-    body: "Barrels, Pole Whipping, and Single Stake. Every class entry includes all three events and a custom MOTO Mayhem tee.",
+    body: "Barrels, Pole Whipping, and Single Stake. Every class entry includes all three events.",
   },
   {
     num: "03",
@@ -164,7 +164,7 @@ export default function Home() {
                 <span className="font-display text-7xl lg:text-8xl leading-none">${EVENT.price}</span>
                 <span className="font-condensed font-extrabold uppercase tracking-[0.12em] text-xl">Per Rider</span>
               </div>
-              <p className="font-brush text-brand-orange text-3xl -rotate-6 text-center mt-4">3 events + a custom tee</p>
+              <p className="font-brush text-brand-orange text-3xl -rotate-6 text-center mt-4">3 events per entry</p>
             </motion.aside>
           </div>
         </div>
@@ -301,7 +301,7 @@ export default function Home() {
               { icon: ShieldCheck, title: "Gear Check", text: "Helmet and proper riding gear are required before entering the arena." },
               { icon: Clock3, title: "Safety Meeting", text: "All riders attend the mandatory 10:00 AM race-day briefing." },
               { icon: Flag, title: "Three Events", text: "Barrels, Pole Whipping, and Single Stake come with every entry." },
-              { icon: Shirt, title: "Custom Tee", text: "Every $100 class entry includes an official MOTO Mayhem shirt." },
+              { icon: Trophy, title: "Cash & Buckles", text: "Cash payouts for the 110cc Open and Adult classes, plus a championship buckle." },
             ].map((item, i) => (
               <Reveal key={item.title} delay={i * 0.06}>
                 <div className="h-full border-2 border-ink-800 p-7 bg-ink-900 hover:border-brand-cyan transition-colors clip-corner">

@@ -51,7 +51,6 @@ export const CLASSES = [
   { id: "adult", cc: "ADULT", label: "Adult Class", age: "18 & Over", note: "Cash payout for first place", accent: "pink" },
 ];
 
-export const TSHIRT_SIZES = ["YXS", "YS", "YM", "YL", "Adult S", "Adult M", "Adult L", "Adult XL"];
 
 // To add a sponsor logo: drop the image in `frontend/public/images/sponsors/`
 // and set that sponsor's `logo` to e.g. "/images/sponsors/golds-bakery.png".

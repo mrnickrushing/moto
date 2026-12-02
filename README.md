@@ -36,7 +36,7 @@ The visual language comes straight from a race flyer taped to a garage wall: har
 
 - Six-page public event site with responsive navigation and a live race-day countdown
 - Class, schedule, safety, sponsor, contact, and event-detail experiences
-- Multi-class rider registration with emergency-contact and shirt-size collection
+- Multi-class rider registration with emergency-contact collection
 - Venmo/cash reservation flow in the current registration UI
 - Stripe Checkout, payment-status polling, and signed webhook support in the API
 - Cookie-based admin authentication with protected routes

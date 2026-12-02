@@ -310,7 +310,6 @@ def registration_organizer_email(reg: dict) -> tuple[str, str]:
             ("Rider", reg.get("rider_name")),
             ("Date of Birth", reg.get("date_of_birth")),
             ("Age", reg.get("age")),
-            ("T-Shirt", reg.get("tshirt_size")),
             ("Parent/Guardian", reg.get("parent_guardian")),
             ("Email", reg.get("email")),
             ("Phone", reg.get("phone")),

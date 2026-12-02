@@ -16,7 +16,7 @@ export default function Classes() {
               Pick Your <span className="text-brand-pink">Class</span>
             </h1>
             <p className="text-zinc-400 text-lg mt-6 max-w-2xl">
-              One entry allowed per class · ${EVENT.price} per entry · includes 3 events + custom t-shirt.
+              One entry allowed per class · ${EVENT.price} per entry · includes 3 events.
             </p>
           </Reveal>
         </div>
