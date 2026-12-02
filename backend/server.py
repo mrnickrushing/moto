@@ -1542,6 +1542,7 @@ if _FRONTEND_BUILD.is_dir():
         "icon-192.png",
         "icon-512.png",
         "manifest.json",
+        "admin-manifest.json",
         "og-image.jpg",
         "robots.txt",
         "sitemap.xml",

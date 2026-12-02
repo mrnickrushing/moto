@@ -34,6 +34,11 @@ jobs:
       - name: Install locked dependencies
         run: yarn install --frozen-lockfile --network-timeout 600000
 
+      - name: Run frontend tests
+        run: yarn test --watchAll=false
+        env:
+          CI: true
+
       - name: Build production frontend
         run: yarn build
         env:
