@@ -49,3 +49,14 @@ export function rosterTotals(regs) {
 }
 
 export const money = (n) => `$${Number(n || 0).toLocaleString("en-US")}`;
+
+// How a registration was paid, in words. Online payments name what the payer
+// chose inside PayPal's checkout; older registrations were Venmo/cash at the gate.
+const PAYMENT_LABELS = {
+  venmo: "Venmo",
+  paypal: "PayPal",
+  card: "Card (via PayPal)",
+  stripe: "Card",
+  venmo_cash: "Venmo / Cash",
+};
+export const paymentLabel = (method) => PAYMENT_LABELS[method] || "PayPal";

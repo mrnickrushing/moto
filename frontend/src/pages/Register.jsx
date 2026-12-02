@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Banknote, ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, Lock } from "lucide-react";
 import { Reveal } from "@/components/motion";
 import Kicker from "@/components/Kicker";
 import api, { formatApiErrorDetail } from "@/lib/api";
@@ -23,6 +24,7 @@ export default function Register() {
   const [form, setForm] = useState(empty);
   const [selected, setSelected] = useState([]);
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
   const total = selected.length * EVENT.price;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -50,14 +52,11 @@ export default function Register() {
           const c = CLASSES.find((x) => x.id === id);
           return `${c.cc} ${c.label} (${c.age})`;
         }),
-        payment_method: "venmo_cash",
+        payment_method: "paypal",
       };
-      await api.post("/registrations", payload);
-
-      toast.success("Spot reserved! Pay via Venmo or cash at check-in.");
-      setForm(empty);
-      setSelected([]);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const { data } = await api.post("/registrations", payload);
+      // The entry only counts once it's paid: on to the payment page.
+      navigate(`/register/pay/${data.checkout_token}`);
     } catch (err) {
       toast.error(formatApiErrorDetail(err.response?.data?.detail) || err.message);
     } finally {
@@ -178,14 +177,20 @@ export default function Register() {
             {/* payment method */}
             <div>
               <h2 className="font-display uppercase text-3xl mb-6">4. Payment</h2>
-              <div className="border-2 border-brand-yellow bg-brand-yellow/5 p-6" data-testid="pay-venmo-cash">
-                <Banknote className="text-brand-pink mb-3" size={28} />
-                <p className="font-anton uppercase text-xl leading-none">Venmo / Cash at Check-In</p>
+              <div className="border-2 border-brand-yellow bg-brand-yellow/5 p-6" data-testid="pay-online">
+                <Lock className="text-brand-pink mb-3" size={28} />
+                <p className="font-anton uppercase text-xl leading-none">Pay online: Venmo, PayPal or card</p>
                 <p className="font-mono text-sm text-zinc-400 mt-3 leading-relaxed">
-                  Reserve your spot now — no online payment required. Bring your{" "}
-                  <span className="text-brand-yellow font-bold">${EVENT.price} per entry</span> as
-                  Venmo or cash when you check in on event day. We'll confirm your entries by email.
+                  Next you'll pay your{" "}
+                  <span className="text-brand-yellow font-bold">${EVENT.price} per entry</span> securely through
+                  PayPal, with Venmo, PayPal or a debit/credit card. Your spot is registered the moment
+                  the payment goes through, and we'll email your confirmation.
                 </p>
+                <div className="flex flex-wrap gap-2 mt-4">
+                  {["Venmo", "PayPal", "Card"].map((m) => (
+                    <span key={m} className="font-mono uppercase text-[10px] tracking-widest border border-ink-800 bg-black px-2.5 py-1 text-zinc-300">{m}</span>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -219,7 +224,7 @@ export default function Register() {
                 disabled={loading}
                 className="w-full mt-8 inline-flex items-center justify-center gap-3 font-anton uppercase tracking-widest text-lg px-6 py-4 bg-brand-yellow text-black hover:bg-brand-cyan transition-colors shadow-[5px_5px_0px_#ec4899] disabled:opacity-50"
               >
-                {loading ? "Processing…" : "Reserve Spot"}
+                {loading ? "One sec…" : "Continue to payment"}
                 <ArrowRight size={20} />
               </button>
               <p className="font-mono text-[10px] text-zinc-600 mt-4 text-center uppercase tracking-widest">

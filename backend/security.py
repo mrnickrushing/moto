@@ -70,6 +70,12 @@ def scrub_sentry_event(event: dict, _hint: dict | None = None) -> dict:
     return event
 
 
+PAYPAL_SOURCES = (
+    "https://www.paypal.com https://*.paypal.com https://*.paypalobjects.com "
+    "https://*.venmo.com"
+)
+
+
 def build_csp(*, production: bool) -> str:
     directives = [
         "default-src 'self'",
@@ -77,17 +83,21 @@ def build_csp(*, production: bool) -> str:
         "object-src 'none'",
         "frame-ancestors 'none'",
         "form-action 'self'",
-        "script-src 'self'",
+        # PayPal's checkout buttons (PayPal, Venmo, cards) load from PayPal and
+        # run in PayPal and Venmo frames.
+        f"script-src 'self' {PAYPAL_SOURCES}",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' data: https://fonts.gstatic.com",
         (
             "img-src 'self' data: blob: https://images.unsplash.com "
+            f"{PAYPAL_SOURCES} "
             "https://images.pexels.com https://customer-assets-lqy194kg.emergentagent.net"
         ),
         (
             "connect-src 'self' https://*.ingest.sentry.io "
-            "https://*.ingest.us.sentry.io"
+            f"https://*.ingest.us.sentry.io {PAYPAL_SOURCES}"
         ),
+        f"frame-src {PAYPAL_SOURCES}",
         "manifest-src 'self'",
         "worker-src 'self' blob:",
     ]
@@ -105,7 +115,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = self.csp
-        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        # PayPal and Venmo approve payments in a popup that reports back to
+        # this page; plain same-origin would cut that link.
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups"
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         response.headers["Permissions-Policy"] = (
             "camera=(), microphone=(), geolocation=(), payment=(), usb=()"

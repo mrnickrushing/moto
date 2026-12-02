@@ -1,30 +1,39 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowRight, Handshake } from "lucide-react";
+import { ArrowRight, Check, Handshake, Lock } from "lucide-react";
 import { Reveal } from "@/components/motion";
 import Kicker from "@/components/Kicker";
 import api, { formatApiErrorDetail } from "@/lib/api";
 
+// Prices are set by the server too; these are for display.
 const TIERS = [
-  "Champion Buckle Sponsor",
-  "Gold Sponsor",
-  "Silver Sponsor",
-  "Community Partner",
-  "Not sure yet",
+  { id: "Gold Sponsor", name: "Gold", price: 500, accent: "border-brand-yellow", text: "text-brand-yellow", blurb: "Top billing on the site and at the arena." },
+  { id: "Silver Sponsor", name: "Silver", price: 250, accent: "border-zinc-300", text: "text-zinc-200", blurb: "Your business on the site and at the arena." },
+  { id: "Custom amount", name: "Custom", price: null, accent: "border-brand-cyan", text: "text-brand-cyan", blurb: "Back the riders with any amount you choose." },
 ];
+const CUSTOM_MIN = 25;
+const CUSTOM_MAX = 10000;
+const usd = (n) => "$" + Number(n).toLocaleString("en-US");
 
 const empty = {
   business_name: "",
   contact_name: "",
   email: "",
   phone: "",
-  tier: "Not sure yet",
+  tier: "Gold Sponsor",
+  amount: "",
   message: "",
 };
 
 export default function BecomeSponsor() {
   const [form, setForm] = useState(empty);
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const custom = form.tier === "Custom amount";
+  const tier = TIERS.find((t) => t.id === form.tier);
+  const amountNum = Number(form.amount);
+  const total = custom ? (Number.isFinite(amountNum) && amountNum > 0 ? Math.floor(amountNum) : 0) : tier.price;
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const field =
@@ -34,12 +43,18 @@ export default function BecomeSponsor() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (custom && (!Number.isInteger(amountNum) || amountNum < CUSTOM_MIN || amountNum > CUSTOM_MAX)) {
+      toast.error("Enter a whole-dollar amount between " + usd(CUSTOM_MIN) + " and " + usd(CUSTOM_MAX) + ".");
+      return;
+    }
     setLoading(true);
     try {
-      await api.post("/sponsor-inquiry", form);
-      toast.success("Thanks for backing the mayhem! We'll be in touch soon.");
-      setForm(empty);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const payload = { ...form };
+      if (custom) payload.amount = amountNum;
+      else delete payload.amount;
+      const { data } = await api.post("/sponsor-inquiry", payload);
+      // A sponsorship only counts once it's paid: on to the payment page.
+      navigate("/sponsor/pay/" + data.checkout_token);
     } catch (err) {
       toast.error(formatApiErrorDetail(err.response?.data?.detail) || err.message);
     } finally {
@@ -58,7 +73,7 @@ export default function BecomeSponsor() {
             </h1>
             <p className="text-zinc-400 text-lg mt-6 max-w-2xl">
               Get your business in front of the whole riding community and give young riders the chance
-              to compete for a championship buckle. Fill this out and we'll be in touch soon.
+              to compete for a championship buckle. Pick a level, then pay online with Venmo, PayPal or card.
             </p>
           </Reveal>
         </div>
@@ -84,14 +99,50 @@ export default function BecomeSponsor() {
                 <label htmlFor="sponsor_phone" className={labelCls}>Phone</label>
                 <input id="sponsor_phone" data-testid="sponsor-phone" type="tel" autoComplete="tel" required value={form.phone} onChange={set("phone")} className={field} placeholder="(000) 000-0000" />
               </div>
-              <div className="sm:col-span-2">
-                <label htmlFor="sponsor_tier" className={labelCls}>Sponsorship Level</label>
-                <select id="sponsor_tier" data-testid="sponsor-tier" value={form.tier} onChange={set("tier")} className={field}>
-                  {TIERS.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
-              </div>
+              <fieldset className="sm:col-span-2">
+                <legend className={labelCls}>Sponsorship Level</legend>
+                <div className="grid sm:grid-cols-3 gap-3" data-testid="sponsor-tier">
+                  {TIERS.map((t) => {
+                    const active = form.tier === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        aria-pressed={active}
+                        data-testid={"sponsor-tier-" + t.name.toLowerCase()}
+                        onClick={() => setForm({ ...form, tier: t.id })}
+                        className={"relative text-left border-2 p-5 transition-colors " + (active ? t.accent + " bg-white/5" : "border-ink-800 bg-black hover:border-zinc-500")}
+                      >
+                        <span className={"absolute top-4 right-4 w-6 h-6 border-2 flex items-center justify-center " + (active ? "border-brand-yellow bg-brand-yellow" : "border-ink-800")}>
+                          {active && <Check size={14} className="text-black" strokeWidth={3} />}
+                        </span>
+                        <p className={"font-anton uppercase text-2xl leading-none " + t.text}>{t.name}</p>
+                        <p className="font-mono font-extrabold text-3xl mt-3 tabular-nums">{t.price ? usd(t.price) : "Any $"}</p>
+                        <p className="text-xs text-zinc-400 mt-3 leading-relaxed">{t.blurb}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              {custom && (
+                <div className="sm:col-span-2">
+                  <label htmlFor="sponsor_amount" className={labelCls}>Your amount (USD)</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-mono text-brand-cyan text-xl">$</span>
+                    <input
+                      id="sponsor_amount"
+                      data-testid="sponsor-amount"
+                      inputMode="numeric"
+                      required
+                      value={form.amount}
+                      onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/[^0-9]/g, "").slice(0, 5) })}
+                      className={field + " pl-9 text-xl"}
+                      placeholder={CUSTOM_MIN + " – " + CUSTOM_MAX.toLocaleString("en-US")}
+                    />
+                  </div>
+                  <p className="font-mono text-[11px] text-zinc-500 mt-2">Whole dollars, {usd(CUSTOM_MIN)} to {usd(CUSTOM_MAX)}.</p>
+                </div>
+              )}
               <div className="sm:col-span-2">
                 <label htmlFor="sponsor_message" className={labelCls}>Message (optional)</label>
                 <textarea id="sponsor_message" data-testid="sponsor-message" rows={5} value={form.message} onChange={set("message")} className={field} placeholder="Tell us how you'd like to support the event." />
@@ -101,8 +152,8 @@ export default function BecomeSponsor() {
             <div className="flex items-center gap-4 border-2 border-brand-yellow bg-brand-yellow/5 p-6">
               <Handshake className="text-brand-pink shrink-0" size={30} />
               <p className="font-mono text-sm text-zinc-300">
-                Sponsors make Moto Mayhem Rodeo possible. We'll follow up personally to lock in your
-                shout-out and any custom details.
+                Next you'll pay securely through PayPal, with Venmo, PayPal or a debit/credit card. Once
+                it's paid you're on the board, and we'll follow up personally about your logo and shout-out.
               </p>
             </div>
 
@@ -112,7 +163,8 @@ export default function BecomeSponsor() {
               disabled={loading}
               className="w-full inline-flex items-center justify-center gap-3 font-anton uppercase tracking-widest text-lg px-6 py-4 bg-brand-yellow text-black hover:bg-brand-cyan transition-colors shadow-[5px_5px_0px_#ec4899] disabled:opacity-50"
             >
-              {loading ? "Sending…" : "Submit Sponsorship Interest"}
+              <Lock size={18} />
+              {loading ? "One sec…" : total ? "Continue to pay " + usd(total) : "Continue to payment"}
               <ArrowRight size={20} />
             </button>
           </form>

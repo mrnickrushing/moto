@@ -249,6 +249,25 @@ def _button(href: str, label: str) -> str:
 
 
 # ---- Registration ----------------------------------------------------------
+_PAID_WITH = {
+    "venmo": "Venmo",
+    "paypal": "PayPal",
+    "card": "card (via PayPal)",
+    "stripe": "card",
+}
+
+
+def paid_line(doc: dict) -> str:
+    """'$200 — paid with Venmo', or what is still owed for older entries."""
+    total = float(doc.get("total", 0) or 0)
+    method = doc.get("payment_method")
+    if method == "venmo_cash":
+        return f"${total:.0f} — Venmo or cash at check-in"
+    if doc.get("payment_status") == "paid":
+        return f"${total:.0f} — paid with {_PAID_WITH.get(method, 'PayPal')}"
+    return f"${total:.0f} — payment clearing at PayPal"
+
+
 def registration_rider_email(reg: dict) -> tuple[str, str]:
     classes = reg.get("classes") or []
     classes_html = "".join(
@@ -256,9 +275,7 @@ def registration_rider_email(reg: dict) -> tuple[str, str]:
     )
     total = reg.get("total", 0)
     cash = reg.get("payment_method") == "venmo_cash"
-    total_row = (
-        f"${total:.0f} — Venmo or cash at check-in" if cash else f"${total:.0f}"
-    )
+    total_row = paid_line(reg)
     pay_note = (
         f"Bring your ${total:.0f} entry as Venmo or cash on race day. " if cash else ""
     )
@@ -300,8 +317,7 @@ def registration_organizer_email(reg: dict) -> tuple[str, str]:
             ("Emergency", f"{reg.get('emergency_name','')} ({reg.get('emergency_relationship','')}) {reg.get('emergency_phone','')}"),
             ("Classes", ", ".join(classes)),
             ("Entries", len(classes)),
-            ("Total", f"${reg.get('total', 0):.0f}"),
-            ("Payment", reg.get("payment_method")),
+            ("Total", paid_line(reg)),
         ])}
       </table>
       {_button(site_url() + "/admin", "Open Admin Dashboard")}
@@ -313,15 +329,16 @@ def registration_organizer_email(reg: dict) -> tuple[str, str]:
 # ---- Sponsor ---------------------------------------------------------------
 def sponsor_applicant_email(inq: dict) -> tuple[str, str]:
     body = f"""
-      <p style="margin:0 0 16px 0;">Thank you, {_esc(inq.get('contact_name', 'partner'))}! We got
-      {_esc(inq.get('business_name', 'your business'))}'s interest in backing {EVENT_NAME} and we'll
-      be in touch shortly to lock in the details.</p>
+      <p style="margin:0 0 16px 0;">Thank you, {_esc(inq.get('contact_name', 'partner'))}!
+      {_esc(inq.get('business_name', 'your business'))} is officially backing {EVENT_NAME}.
+      We'll be in touch shortly about your logo and placement.</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
         style="margin:8px 0 18px 0;border-top:2px solid {_BORDER};border-bottom:2px solid {_BORDER};">
         {_rows([
             ("Business", inq.get("business_name")),
             ("Contact", inq.get("contact_name")),
-            ("Interested Tier", inq.get("tier")),
+            ("Sponsorship", inq.get("tier")),
+            ("Amount", paid_line(inq)),
         ])}
       </table>
       <p style="margin:0 0 22px 0;color:{_MUTED};">Sponsors give young riders the chance to compete for a
@@ -329,12 +346,12 @@ def sponsor_applicant_email(inq: dict) -> tuple[str, str]:
       {_button(site_url() + "/sponsors", "See Our Sponsors")}
     """
     subject = f"Thanks for backing {EVENT_NAME}!"
-    return subject, layout("We received your sponsorship interest.", _PINK, "You're On The Board", body)
+    return subject, layout("Your sponsorship is confirmed.", _PINK, "You're On The Board", body)
 
 
 def sponsor_organizer_email(inq: dict) -> tuple[str, str]:
     body = f"""
-      <p style="margin:0 0 16px 0;">New sponsor inquiry just came in.</p>
+      <p style="margin:0 0 16px 0;">A new sponsor just signed on and paid.</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
         style="margin:8px 0 18px 0;border-top:2px solid {_BORDER};border-bottom:2px solid {_BORDER};">
         {_rows([
@@ -342,14 +359,15 @@ def sponsor_organizer_email(inq: dict) -> tuple[str, str]:
             ("Contact", inq.get("contact_name")),
             ("Email", inq.get("email")),
             ("Phone", inq.get("phone")),
-            ("Interested Tier", inq.get("tier")),
+            ("Sponsorship", inq.get("tier")),
+            ("Amount", paid_line(inq)),
             ("Message", inq.get("message")),
         ])}
       </table>
       {_button(site_url() + "/admin", "Open Admin Dashboard")}
     """
-    subject = f"New sponsor inquiry — {_subject(inq.get('business_name', 'business'))}"
-    return subject, layout("New sponsor inquiry.", _CYAN, "New Sponsor Inquiry", body)
+    subject = f"New sponsor — {_subject(inq.get('business_name', 'business'))} (${float(inq.get('total', 0) or 0):.0f})"
+    return subject, layout("New paid sponsor.", _CYAN, "New Sponsor", body)
 
 
 # ---- Admin invites ----------------------------------------------------------
