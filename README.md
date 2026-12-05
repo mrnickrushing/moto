@@ -36,7 +36,9 @@ The visual language comes straight from a race flyer taped to a garage wall: har
 
 - Six-page public event site with responsive navigation and a live race-day countdown
 - Class, schedule, safety, sponsor, contact, and event-detail experiences
-- Multi-class rider registration with emergency-contact collection
+- Multi-class rider registration with emergency-contact collection: moto classes, eBike classes and the Ranch Wrangler Racing team entry (two adults, its own price)
+- Liability waiver and event rules signed online at registration: a drawn or typed signature, initials on every rule, kept with the wording that was signed
+- Three sponsor levels (Mayhem Unleashed, Full Throttle, Revved Up) plus a custom amount, paid online
 - Venmo/cash reservation flow in the current registration UI
 - Stripe Checkout, payment-status polling, and signed webhook support in the API
 - Cookie-based admin authentication with protected routes
@@ -199,6 +201,7 @@ moto/
 | --- | --- |
 | `/admin/login` | Organizer authentication |
 | `/admin` | Protected registrations and revenue dashboard |
+| `/admin/waiver/:id` | One rider's signed waiver and rules, printable |
 
 ---
 
@@ -230,11 +233,30 @@ All API routes live under `/api`.
 | `POST` | `/api/auth/logout` | End the current session |
 | `GET` | `/api/admin/stats` | Registration and revenue totals |
 | `GET` | `/api/admin/registrations` | List registrations |
+| `GET` | `/api/admin/registrations/{id}/agreements` | One rider's signed waiver and rules |
 | `PATCH` | `/api/admin/registrations/{id}` | Update payment status or notes |
 | `DELETE` | `/api/admin/registrations/{id}` | Delete a registration |
 | `GET` | `/api/admin/contacts` | List contact inquiries |
 
 </details>
+
+---
+
+## CLASSES, PRICES AND THE WAIVER
+
+Three things are kept in two places and must change together:
+
+| What | Site | Server |
+| --- | --- | --- |
+| Classes and the team event | `CLASSES` and `WRANGLER` in `frontend/src/data/rodeo.js` | `CLASS_ORDER`, `WRANGLER_CLASS` and the prices in `backend/server.py` |
+| Sponsor levels | `SPONSOR_TIERS` in `frontend/src/data/rodeo.js` | `SPONSOR_PRICES` in `backend/server.py` |
+| Age cutoff | `EVENT.ageCutoff` in `frontend/src/data/rodeo.js` | `AGE_CUTOFF` in `backend/server.py` |
+
+The server sets every price; the site only displays them. `frontend/src/lib/roster.test.js` fails if the class names drift apart.
+
+The waiver and rules wording lives in one file, `frontend/src/data/agreements.json`, read by both the site and the server (the Docker image copies it next to the API). To change the wording, edit that file **and bump its `version`**: a page still showing the old wording is then asked to reload before signing. Each registration keeps a copy of the exact wording that was signed, so earlier signatures are unaffected.
+
+A registration made before online signing has no waiver on file. The admin list, the roster and the Excel export all mark those riders so they can sign on paper at check-in. A Ranch Wrangler teammate who did not sign online is marked the same way.
 
 ---
 

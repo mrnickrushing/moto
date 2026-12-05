@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ArrowLeft, CalendarDays, Check, Clock, Lock, MapPin, Mail, RotateCcw } from "lucide-react";
 import api, { formatApiErrorDetail } from "@/lib/api";
 import BrandLockup, { Bolt } from "@/components/BrandLockup";
-import { EVENT } from "@/data/rodeo";
+import { EVENT, WRANGLER } from "@/data/rodeo";
 import { paymentLabel } from "@/lib/roster";
 
 const SDK_ID = "paypal-sdk";
@@ -75,6 +75,9 @@ function Steps({ done, sponsor }) {
 function Ticket({ reg, paid }) {
   const firstClass = (c) => c.replace(/\s*\(.*\)\s*$/, "");
   const ages = (c) => (c.match(/\((.*)\)/) || [])[1] || "";
+  // Each entry with the price the server charges for it.
+  const lines = reg.lines || (reg.classes || []).map((name) => ({ name, price: EVENT.price }));
+  const isTeam = (name) => name.startsWith(WRANGLER.name);
   return (
     <div className="relative" data-testid="pay-ticket">
       <div className="relative bg-black border-2 border-brand-yellow poster-shadow-pink">
@@ -100,19 +103,24 @@ function Ticket({ reg, paid }) {
           </div>
 
           <ul className="mt-6 border-t-2 border-dashed border-ink-800">
-            {(reg.classes || []).map((c) => (
+            {lines.map(({ name: c, price }) => (
               <li key={c} className="flex items-center justify-between gap-4 py-3 border-b border-ink-800">
                 <span>
                   <span className="font-anton uppercase text-lg leading-none">{firstClass(c)}</span>
-                  <span className="block font-mono text-[11px] text-zinc-500 mt-1">Ages {ages(c)}</span>
+                  <span className="block font-mono text-[11px] text-zinc-500 mt-1">
+                    Ages {ages(c)}
+                    {isTeam(c) && reg.teammate_name ? ` · with ${reg.teammate_name}` : ""}
+                  </span>
                 </span>
-                <span className="font-mono text-brand-yellow">${EVENT.price}</span>
+                <span className="font-mono text-brand-yellow">${Number(price).toLocaleString("en-US")}</span>
               </li>
             ))}
           </ul>
-          <p className="font-mono text-[11px] text-zinc-500 mt-3">
-            Each class: Barrels · Pole Whipping · Single Stake
-          </p>
+          {lines.some(({ name }) => !isTeam(name)) && (
+            <p className="font-mono text-[11px] text-zinc-500 mt-3">
+              Each class: Barrels · Pole Whipping · Single Stake
+            </p>
+          )}
 
           <div className="flex items-end justify-between mt-6 pt-5 border-t-2 border-ink-800">
             <span className="font-mono uppercase text-xs tracking-widest text-zinc-400">

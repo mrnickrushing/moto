@@ -30,6 +30,8 @@ COPY backend/requirements-deploy.txt ./
 RUN pip install -r requirements-deploy.txt
 RUN addgroup --system app && adduser --system --ingroup app app
 COPY --chown=app:app backend/ ./
+# The waiver and rules wording, shared with the site (see backend/agreements.py).
+COPY --chown=app:app frontend/src/data/agreements.json ./agreements.json
 COPY --from=frontend --chown=app:app /app/frontend/build /app/frontend/build
 USER app
 EXPOSE 8000

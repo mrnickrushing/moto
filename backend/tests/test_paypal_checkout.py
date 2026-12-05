@@ -19,6 +19,7 @@ os.environ.setdefault("ALLOWED_HOSTS", "testserver,localhost")
 from pymongo import MongoClient  # noqa: E402
 from pymongo.errors import PyMongoError  # noqa: E402
 
+import agreements  # noqa: E402
 import paypal  # noqa: E402
 
 ORIGIN = {"Origin": os.environ["FRONTEND_URL"]}
@@ -32,13 +33,31 @@ def _mongo_up() -> bool:
         return False
 
 
+DRAWN = {"method": "drawn", "path": "M10 90L40 60L80 120L120 50L160 110L200 70"}
+WRANGLER = "Ranch Wrangler Racing (18 & Over)"
+
+
+def signed(**over):
+    """The waiver signed and every rule initialed, as the site sends it."""
+    body = {
+        "version": agreements.VERSION,
+        "initials": "tp",
+        "rules_initialed": list(range(len(agreements.RULES))),
+        "waiver_signature": dict(DRAWN),
+        "rules_signature": {"method": "typed"},
+    }
+    body.update(over)
+    return body
+
+
 def rider(**over):
     body = {
         "rider_name": "Test Rider",
         "date_of_birth": "2014-05-01",
         "age": 12,
         "tshirt_size": "YL",
-        "classes": ["65cc Class B (10–12 yrs)", "110cc Open (12 & Under)"],
+        "classes": ["65cc Class B (10–12 yrs)", "110cc Open (13 & Under)"],
+        "agreements": signed(),
         "parent_guardian": "Test Parent",
         "email": "rider@example.com",
         "phone": "555-111-2222",
@@ -56,7 +75,7 @@ def sponsor(**over):
         "contact_name": "Test Owner",
         "email": "owner@example.com",
         "phone": "555-444-5555",
-        "tier": "Gold Sponsor",
+        "tier": "Mayhem Unleashed",
         "message": "",
     }
     body.update(over)
@@ -112,8 +131,7 @@ class CheckoutTest(unittest.TestCase):
         cls.client_cm.__exit__(None, None, None)
         MongoClient(os.environ["MONGO_URL"]).drop_database(os.environ["DB_NAME"])
 
-    def setUp(self):
-        # Every test starts with fresh rate-limit budgets.
+    def fresh_limits(self):
         for name in dir(self.server):
             limiter = getattr(self.server, name)
             if isinstance(limiter, self.server.RateLimiter):
@@ -121,6 +139,10 @@ class CheckoutTest(unittest.TestCase):
                     store = getattr(limiter, attr, None)
                     if hasattr(store, "clear"):
                         store.clear()
+
+    def setUp(self):
+        # Every test starts with fresh rate-limit budgets.
+        self.fresh_limits()
         self.paypal_on = patch.object(paypal, "configured", return_value=True)
         self.paypal_on.start()
         self.emails = patch.object(self.server, "_send_registration_emails", new=AsyncMock())
@@ -213,10 +235,114 @@ class CheckoutTest(unittest.TestCase):
         self.assertEqual(r.status_code, 404)
 
     def test_sponsor_fixed_tier_price_comes_from_the_server(self):
-        held = self.start("/api/sponsor-inquiry", sponsor(tier="Silver Sponsor", amount=5))
+        held = self.start("/api/sponsor-inquiry", sponsor(tier="Full Throttle", amount=5))
         self.assertEqual(held["total"], 250)
         create = self.order(held["checkout_token"])
         self.assertEqual(create.await_args.kwargs["amount"], 250)
+        for tier, price in (("Mayhem Unleashed", 500), ("Revved Up", 150)):
+            self.assertEqual(self.start("/api/sponsor-inquiry", sponsor(tier=tier))["total"], price)
+
+    def test_sponsor_levels_under_their_old_names_still_work(self):
+        # A page opened before the levels were renamed.
+        held = self.start("/api/sponsor-inquiry", sponsor(business_name="Old Page Co", tier="Silver Sponsor"))
+        self.assertEqual(held["total"], 250)
+        summary = self.client.get(f"/api/registrations/checkout/{held['checkout_token']}").json()
+        self.assertEqual(summary["tier"], "Full Throttle")
+        r = self.client.post("/api/sponsor-inquiry", json=sponsor(tier="Bronze Sponsor"))
+        self.assertEqual(r.status_code, 422)
+
+    def test_ranch_wrangler_is_a_team_of_two_adults_at_its_own_price(self):
+        adult = dict(date_of_birth="1990-03-03", age=36, parent_guardian="")
+        team = dict(teammate_name="Team Mate", teammate_date_of_birth="1988-07-04")
+        both = ["ADULT Adult Class (18 & Over)", WRANGLER]
+
+        held = self.start(body=rider(rider_name="Wrangler One", classes=both, **adult, **team))
+        self.assertEqual(held["total"], 150)
+        summary = self.client.get(f"/api/registrations/checkout/{held['checkout_token']}").json()
+        self.assertEqual([(line["name"], line["price"]) for line in summary["lines"]], [(both[0], 100), (WRANGLER, 50)])
+        self.assertEqual(summary["teammate_name"], "Team Mate")
+        create = self.order(held["checkout_token"])
+        self.assertEqual(create.await_args.kwargs["amount"], 150)
+        r = self.capture(held["checkout_token"], captured(held["id"], "150.00", "card"))
+        self.assertEqual(r.status_code, 200, r.text)
+        listed = {d["rider_name"]: d for d in self.client.get("/api/admin/registrations").json()}["Wrangler One"]
+        # The teammate did not sign online, so they sign at check-in.
+        self.assertEqual((listed["teammate_name"], listed["teammate_signed"]), ("Team Mate", False))
+
+        alone = self.start(body=rider(classes=[WRANGLER], agreements=signed(teammate_signature=dict(DRAWN)), **adult, **team))
+        self.assertEqual(alone["total"], 50)
+        doc = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]].registrations.find_one(
+            {"checkout_token": alone["checkout_token"]}
+        )
+        self.assertTrue(doc["teammate_signed"])
+        self.assertEqual(doc["agreements"]["teammate_signature"]["method"], "drawn")
+
+        self.fresh_limits()
+        for bad in (
+            rider(classes=[WRANGLER], **adult),  # no teammate
+            rider(classes=[WRANGLER], **adult, teammate_name="Kid", teammate_date_of_birth="2012-01-01"),
+            rider(classes=[WRANGLER], **team),  # the rider is 12
+        ):
+            self.assertEqual(self.client.post("/api/registrations", json=bad).status_code, 422)
+
+        # Without the team event, teammate details are not kept.
+        self.fresh_limits()
+        solo = self.start(body=rider(rider_name="No Team", **team))
+        doc = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]].registrations.find_one(
+            {"checkout_token": solo["checkout_token"]}
+        )
+        self.assertNotIn("teammate_name", doc)
+
+    def test_the_youngest_classes_take_a_three_year_old(self):
+        held = self.start(body=rider(date_of_birth="2023-06-01", age=3, classes=["50cc Pee-Wee (3–5 yrs)", '12" eBike (3–5 yrs)']))
+        self.assertEqual(held["total"], 200)
+        gone = self.client.post("/api/registrations", json=rider(classes=["85cc Class A (8–10 yrs)"]))
+        self.assertEqual(gone.status_code, 422)
+
+    def test_waiver_and_rules_must_be_signed_and_are_kept(self):
+        unsigned = rider()
+        del unsigned["agreements"]
+        every = list(range(len(agreements.RULES)))
+        for bad in (
+            unsigned,
+            rider(agreements=signed(rules_initialed=every[:-1])),
+            rider(agreements=signed(version="2020-old")),
+            rider(agreements=signed(initials="")),
+            rider(agreements=signed(waiver_signature={"method": "drawn"})),
+            rider(agreements=signed(waiver_signature={"method": "drawn", "path": "M1 1L2 2"})),
+            rider(agreements=signed(waiver_signature={"method": "drawn", "path": DRAWN["path"] + "<script>"})),
+            rider(agreements=signed(waiver_signature={"method": "drawn", "path": "M10 90L40 60L80 120L120 50L160 110L999 70"})),
+        ):
+            self.fresh_limits()
+            r = self.client.post("/api/registrations", json=bad)
+            self.assertEqual(r.status_code, 422, r.text)
+
+        held = self.start(body=rider(rider_name="Signed Kid"))
+        self.order(held["checkout_token"])
+        self.capture(held["checkout_token"], captured(held["id"], "200.00", "venmo"))
+        listed = {d["rider_name"]: d for d in self.client.get("/api/admin/registrations").json()}["Signed Kid"]
+        self.assertTrue(listed["waiver_signed"])
+        # Lists stay light: the signatures are read one registration at a time.
+        self.assertNotIn("agreements", listed)
+
+        from fastapi.testclient import TestClient
+
+        url = f"/api/admin/registrations/{held['id']}/agreements"
+        self.assertEqual(TestClient(self.server.app).get(url).status_code, 401)
+        got = self.client.get(url).json()
+        kept = got["agreements"]
+        # The rider is 12, so the parent is the one who signed.
+        self.assertEqual((kept["signer_name"], kept["signer_role"], kept["initials"]), ("Test Parent", "parent_guardian", "TP"))
+        self.assertEqual(kept["waiver_signature"], DRAWN)
+        self.assertEqual(kept["rules_signature"], {"method": "typed", "path": None})
+        self.assertEqual(kept["rules_initialed"], len(agreements.RULES))
+        self.assertEqual(kept["document"]["rules"]["items"], agreements.RULES)
+        self.assertEqual(kept["text_sha256"], agreements.TEXT_SHA256)
+        self.assertTrue(kept["ip"] and kept["signed_at"])
+
+        patched = self.client.patch(f"/api/admin/registrations/{held['id']}", json={"notes": "checked"})
+        self.assertEqual(patched.status_code, 200, patched.text)
+        self.assertNotIn("agreements", patched.json())
 
     def test_sponsor_custom_amount(self):
         r = self.client.post("/api/sponsor-inquiry", json=sponsor(tier="Custom amount"))
@@ -253,6 +379,12 @@ class CheckoutTest(unittest.TestCase):
         self.order(held["checkout_token"])
         self.capture(held["checkout_token"], captured(held["id"], "200.00", "venmo"))
         sp = self.start("/api/sponsor-inquiry", sponsor(business_name="Excel Feed", tier="Gold Sponsor"))
+        wr = self.start(body=rider(
+            rider_name="Excel Wrangler", date_of_birth="1990-03-03", age=36, parent_guardian="",
+            classes=[WRANGLER], teammate_name="Excel Mate", teammate_date_of_birth="1988-07-04",
+        ))
+        self.order(wr["checkout_token"])
+        self.capture(wr["checkout_token"], captured(wr["id"], "50.00", "paypal"))
         sponsor_id = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]].sponsor_inquiries.find_one(
             {"checkout_token": sp["checkout_token"]}
         )["_id"]
@@ -278,7 +410,15 @@ class CheckoutTest(unittest.TestCase):
         self.assertEqual(cell.data_type, "s")
         # Classes follow the site's order.
         classes = [row[0] for row in roster[1:] if row[2] == cell.value]
-        self.assertEqual(classes, ["65cc Class B (10–12 yrs)", "110cc Open (12 & Under)"])
+        self.assertEqual(classes, ["65cc Class B (10–12 yrs)", "110cc Open (13 & Under)"])
+        head = list(roster[0])
+        team_row = next(row for row in roster[1:] if row[2] == "Excel Wrangler")
+        self.assertEqual(team_row[0], WRANGLER)
+        self.assertEqual(team_row[head.index("Waiver")], "Signed")
+        self.assertEqual(team_row[head.index("Teammate")], "Excel Mate (signs at check-in)")
+        self.assertEqual(head[-1], "Checked in")
+        riders_sheet = {row[0]: row for row in wb["Riders"].iter_rows(min_row=2, values_only=True)}
+        self.assertEqual(riders_sheet["Excel Wrangler"][5], 50)
 
         doc = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]].registrations.find_one({"_id": __import__("bson").ObjectId(held["id"])})
         self.assertNotIn("tshirt_size", doc)

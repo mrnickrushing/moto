@@ -6,6 +6,7 @@ import Kicker from "@/components/Kicker";
 import Countdown from "@/components/Countdown";
 import FlyerLightbox from "@/components/FlyerLightbox";
 import { EVENT, SCHEDULE, IMAGES } from "@/data/rodeo";
+import AGREEMENTS from "@/data/agreements.json";
 
 const PATTERNS = [
   { src: "/images/patterns/barrel-single-stake-pattern.webp", label: "Barrels & Single Stake" },
@@ -33,18 +34,10 @@ export default function EventDetails() {
     { icon: Calendar, label: "Date", value: EVENT.date },
     { icon: Clock, label: "Ride Time", value: "12:00 PM" },
   ];
+  // The same rules riders initial and sign at registration, plus how to get in.
   const rules = [
-    "Riding is only allowed on the Ed Hughes Memorial Arena property — dirt bikes are not permitted beyond posted signage.",
-    "Only 50cc, 65cc, 85cc, and 110cc dirt bikes are allowed in the arena. No paddle tires, no electric bikes.",
-    "Engines must be stock — no modifications except exhaust. Bike inspections happen at check-in.",
-    "All riders must wear a dirt bike helmet, boots, pants, and a long sleeve shirt. Gear inspections happen at check-in.",
-    "All riders and parents must attend the mandatory 10:00 AM safety meeting.",
-    "Riders must wear their back number the entire event — assigned and provided at check-in.",
-    `AMA age rule applies: rider's age as of ${EVENT.ageCutoff} determines which class(es) they qualify for.`,
-    "Parents are only allowed in the arena for the 50cc (4–6) class.",
-    "One entry per class, but riders may enter multiple classes if age and bike qualify. Only one rider on course at a time.",
-    "Scoring: each event is timed and all three times are combined into a cumulative time. Top 3 in each class place 1st–3rd, and 1st place wins a custom championship buckle.",
-    "Penalties: +5 seconds for each barrel or cone knocked over, +10 seconds for going off course.",
+    ...AGREEMENTS.rules.items,
+    "The waiver and these rules are signed online when you register. A parent or guardian signs for riders under 18.",
     "Pay online when you register: Venmo, PayPal or card. Your spot counts once it's paid.",
     EVENT.regDeadline && `Pre-registration forms are due by ${EVENT.regDeadline}.`,
   ].filter(Boolean);
@@ -126,7 +119,7 @@ export default function EventDetails() {
                   data-testid="event-register-btn"
                   className="inline-flex items-center gap-2 font-anton uppercase tracking-widest px-8 py-4 bg-brand-yellow text-black hover:bg-brand-cyan transition-colors shadow-[5px_5px_0px_#ec4899]"
                 >
-                  Register — ${EVENT.price} <ArrowRight size={20} />
+                  Register — ${EVENT.price} per class <ArrowRight size={20} />
                 </Link>
               </div>
             </div>

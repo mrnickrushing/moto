@@ -55,10 +55,12 @@ from security import (
     RateLimiter,
     RequestSizeLimitMiddleware,
     SecurityHeadersMiddleware,
+    _client_ip,
     csv_values,
     scrub_sentry_event,
 )
 
+import agreements as waiver_docs
 import emailer
 import paypal
 import roster_xlsx
@@ -384,18 +386,43 @@ StrongPasswordText = Annotated[str, StringConstraints(min_length=14, max_length=
 AGE_CUTOFF = date(2027, 1, 1)
 
 # In the order the site lists them; the roster follows it.
+# The team event: two people per entry, both adults, at its own price.
+WRANGLER_CLASS = "Ranch Wrangler Racing (18 & Over)"
+WRANGLER_PRICE = 50.0
+
+# In the order the site lists them; the roster follows it. These are the names
+# the site sends (ENTRIES in frontend/src/data/rodeo.js): change both together.
 CLASS_ORDER = [
-    "50cc Pee-Wee (4–6 yrs)",
-    "50cc Junior (7–8 yrs)",
+    "50cc Pee-Wee (3–5 yrs)",
+    "50cc Junior (6–8 yrs)",
     "65cc Class A (7–9 yrs)",
     "65cc Class B (10–12 yrs)",
-    "85cc Class A (8–10 yrs)",
-    "85cc Class B (11–12 yrs)",
-    "110cc Open (12 & Under)",
+    "85cc Open (9–13 yrs)",
+    "110cc Open (13 & Under)",
     "TEEN Teen Class (13–17 yrs)",
     "ADULT Adult Class (18 & Over)",
+    '12" eBike (3–5 yrs)',
+    '16" eBike (6–9 yrs)',
+    '18"–20" eBike (9–12 yrs)',
+    WRANGLER_CLASS,
 ]
 ALLOWED_CLASSES = set(CLASS_ORDER)
+
+
+def entry_price(class_name: str) -> float:
+    return WRANGLER_PRICE if class_name == WRANGLER_CLASS else ENTRY_PRICE
+
+
+def entries_total(classes: List[str]) -> float:
+    return sum(entry_price(c) for c in classes)
+
+
+def age_on_cutoff(birth_date: date) -> int:
+    return (
+        AGE_CUTOFF.year
+        - birth_date.year
+        - ((AGE_CUTOFF.month, AGE_CUTOFF.day) < (birth_date.month, birth_date.day))
+    )
 
 
 class LoginRequest(ApiModel):
@@ -442,10 +469,59 @@ class LoginVerify2FA(ApiModel):
     code: Annotated[str, StringConstraints(min_length=6, max_length=20)]
 
 
+class SignatureIn(ApiModel):
+    """A signature as it was made: drawn with a finger or mouse, or typed."""
+
+    method: Literal["drawn", "typed"]
+    path: Optional[
+        Annotated[str, StringConstraints(max_length=waiver_docs.SIGNATURE_PATH_MAX)]
+    ] = None
+
+    @model_validator(mode="after")
+    def drawn_needs_a_path(self):
+        if self.method == "typed":
+            self.path = None
+        elif not waiver_docs.valid_signature_path(self.path or ""):
+            raise ValueError("That signature could not be read. Please sign again.")
+        return self
+
+
+class AgreementsIn(ApiModel):
+    """The signed waiver and the initialed, signed rules."""
+
+    version: Annotated[str, StringConstraints(max_length=40)]
+    initials: Annotated[str, StringConstraints(min_length=1, max_length=4, pattern=r"^[A-Za-z]+$")]
+    # Which rules were initialed, by position; every one must be.
+    rules_initialed: List[int] = Field(max_length=100)
+    waiver_signature: SignatureIn
+    rules_signature: SignatureIn
+    # Ranch Wrangler only. Left out when the teammate will sign at check-in.
+    teammate_signature: Optional[SignatureIn] = None
+
+    @field_validator("version")
+    @classmethod
+    def current_wording(cls, value: str) -> str:
+        if value != waiver_docs.VERSION:
+            raise ValueError("The waiver was updated. Reload the page and sign again.")
+        return value
+
+    @field_validator("initials")
+    @classmethod
+    def upper_initials(cls, value: str) -> str:
+        return value.upper()
+
+    @field_validator("rules_initialed")
+    @classmethod
+    def every_rule(cls, values: List[int]) -> List[int]:
+        if set(values) != set(range(len(waiver_docs.RULES))):
+            raise ValueError("Initial every rule before you sign")
+        return sorted(set(values))
+
+
 class RegistrationCreate(ApiModel):
     rider_name: NameText
     date_of_birth: str
-    age: int = Field(ge=4, le=99)
+    age: int = Field(ge=3, le=99)
     # No longer asked; accepted from pages opened before the change, then dropped.
     tshirt_size: Optional[Annotated[str, StringConstraints(max_length=20)]] = None
     classes: List[str] = Field(min_length=1, max_length=len(ALLOWED_CLASSES))
@@ -459,10 +535,16 @@ class RegistrationCreate(ApiModel):
     emergency_phone: PhoneText
     # Kept for older clients; every new registration is paid online first.
     payment_method: Literal["paypal", "stripe", "venmo_cash"] = "paypal"
+    # The second participant of a Ranch Wrangler entry.
+    teammate_name: Annotated[str, StringConstraints(max_length=120)] = ""
+    teammate_date_of_birth: Optional[str] = None
+    agreements: AgreementsIn
 
-    @field_validator("date_of_birth")
+    @field_validator("date_of_birth", "teammate_date_of_birth")
     @classmethod
-    def validate_birth_date(cls, value: str) -> str:
+    def validate_birth_date(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or value == "":
+            return None
         for pattern in (None, "%m/%d/%Y"):
             try:
                 parsed = (
@@ -497,19 +579,27 @@ class RegistrationCreate(ApiModel):
 
     @model_validator(mode="after")
     def validate_age_and_guardian(self):
-        birth_date = date.fromisoformat(self.date_of_birth)
-        cutoff = AGE_CUTOFF
-        calculated_age = (
-            cutoff.year
-            - birth_date.year
-            - ((cutoff.month, cutoff.day) < (birth_date.month, birth_date.day))
-        )
-        if self.age != calculated_age:
+        if not self.date_of_birth:
+            raise ValueError("Enter a valid date of birth")
+        if self.age != age_on_cutoff(date.fromisoformat(self.date_of_birth)):
             raise ValueError(
                 f"Age must match the rider's age on {AGE_CUTOFF:%B} 1, {AGE_CUTOFF.year}"
             )
         if self.age < 18 and not self.parent_guardian:
             raise ValueError("Parent or guardian is required for riders under 18")
+        if WRANGLER_CLASS in self.classes:
+            if self.age < 18:
+                raise ValueError("Ranch Wrangler Racing is for riders 18 and older")
+            if not self.teammate_name or not self.teammate_date_of_birth:
+                raise ValueError(
+                    "Ranch Wrangler Racing is a team of two: add your teammate's name and date of birth"
+                )
+            if age_on_cutoff(date.fromisoformat(self.teammate_date_of_birth)) < 18:
+                raise ValueError("Both Ranch Wrangler teammates must be 18 or older")
+        else:
+            self.teammate_name = ""
+            self.teammate_date_of_birth = None
+            self.agreements.teammate_signature = None
         return self
 
 
@@ -532,9 +622,11 @@ class NotifyNextYearCreate(ApiModel):
     email: EmailStr
 
 
-SponsorTier = Literal["Gold Sponsor", "Silver Sponsor", "Custom amount"]
+SponsorTier = Literal["Mayhem Unleashed", "Full Throttle", "Revved Up", "Custom amount"]
 # The server, not the browser, decides what a fixed tier costs.
-SPONSOR_PRICES = {"Gold Sponsor": 500, "Silver Sponsor": 250}
+SPONSOR_PRICES = {"Mayhem Unleashed": 500, "Full Throttle": 250, "Revved Up": 150}
+# What the same levels were called before; a page opened back then still works.
+RENAMED_SPONSOR_TIERS = {"Gold Sponsor": "Mayhem Unleashed", "Silver Sponsor": "Full Throttle"}
 SPONSOR_CUSTOM_MIN = 25
 SPONSOR_CUSTOM_MAX = 10_000
 
@@ -548,6 +640,11 @@ class SponsorInquiryCreate(ApiModel):
     # Whole dollars; only read for "Custom amount", ignored for fixed tiers.
     amount: Optional[int] = None
     message: Annotated[str, StringConstraints(max_length=4000)] = ""
+
+    @field_validator("tier", mode="before")
+    @classmethod
+    def current_tier_name(cls, value):
+        return RENAMED_SPONSOR_TIERS.get(value, value)
 
     @model_validator(mode="after")
     def custom_needs_amount(self):
@@ -1005,19 +1102,49 @@ async def _held(token: str):
 @api_router.post("/registrations")
 async def create_registration(
     body: RegistrationCreate,
+    request: Request,
     _rate_limit: None = Depends(registration_limiter),
 ):
     entries = len(body.classes)
     if entries < 1:
         raise HTTPException(status_code=400, detail="Select at least one class")
     now = datetime.now(timezone.utc).isoformat()
-    doc = body.model_dump(exclude={"tshirt_size"})
+    total = entries_total(body.classes)
+    doc = body.model_dump(exclude={"tshirt_size", "agreements"})
+    team = WRANGLER_CLASS in body.classes
+    if not team:
+        doc.pop("teammate_name", None)
+        doc.pop("teammate_date_of_birth", None)
+    signed = body.agreements
+    minor = body.age < 18
+    doc["agreements"] = {
+        "version": waiver_docs.VERSION,
+        "text_sha256": waiver_docs.TEXT_SHA256,
+        # The wording as it stood when it was signed, kept with the signature.
+        "document": waiver_docs.DOCUMENT,
+        "signed_at": now,
+        "ip": _client_ip(request),
+        "user_agent": request.headers.get("user-agent", "")[:300],
+        "signer_name": body.parent_guardian if minor else body.rider_name,
+        "signer_role": "parent_guardian" if minor else "rider",
+        "initials": signed.initials,
+        "rules_initialed": len(signed.rules_initialed),
+        "waiver_signature": signed.waiver_signature.model_dump(),
+        "rules_signature": signed.rules_signature.model_dump(),
+        "teammate_signature": (
+            signed.teammate_signature.model_dump() if signed.teammate_signature else None
+        ),
+    }
+    # Light flags for the lists, which leave the signatures themselves out.
+    doc["waiver_signed"] = True
+    if team:
+        doc["teammate_signed"] = signed.teammate_signature is not None
     token = secrets.token_urlsafe(24)
     doc.update(
         {
             "payment_method": "paypal",
             "entries": entries,
-            "total": entries * ENTRY_PRICE,
+            "total": total,
             "status": AWAITING_PAYMENT,
             "payment_status": "pending",
             "checkout_token": token,
@@ -1032,7 +1159,7 @@ async def create_registration(
         "id": str(result.inserted_id),
         "checkout_token": token,
         "entries": entries,
-        "total": entries * ENTRY_PRICE,
+        "total": total,
     }
 
 
@@ -1067,6 +1194,10 @@ async def checkout_summary(
         **common,
         "rider_name": doc.get("rider_name"),
         "classes": doc.get("classes", []),
+        "lines": [
+            {"name": c, "price": entry_price(c)} for c in doc.get("classes", [])
+        ],
+        "teammate_name": doc.get("teammate_name") or None,
         "entries": doc.get("entries"),
     }
 
@@ -1356,6 +1487,10 @@ async def create_checkout(
         )
     price = prices[0]
     quantity = int(reg.get("entries", 1))
+    # This older card flow charges one price per entry. An entry priced
+    # differently (Ranch Wrangler) has to go through the PayPal checkout.
+    if float(reg.get("total") or 0) != quantity * (price.unit_amount or 0) / 100:
+        raise HTTPException(status_code=409, detail="Please pay this entry on the payment page")
 
     kwargs = dict(
         line_items=[{"price": price.id, "quantity": quantity}],
@@ -1472,9 +1607,14 @@ def _clean(doc: dict) -> dict:
     return doc
 
 
+# Lists leave out the signed documents: they are large, and one registration's
+# are read on their own (admin_registration_agreements).
+WITHOUT_AGREEMENTS = {"agreements": 0}
+
+
 @api_router.get("/admin/roster.xlsx")
 async def admin_roster_xlsx(admin: dict = Depends(get_current_admin)):
-    regs = await db.registrations.find(CONFIRMED).to_list(5000)
+    regs = await db.registrations.find(CONFIRMED, WITHOUT_AGREEMENTS).to_list(5000)
     sponsors = await db.sponsor_inquiries.find(CONFIRMED).to_list(2000)
     data = roster_xlsx.build_workbook(regs, sponsors, CLASS_ORDER)
     filename = f"MOTO-Mayhem-Roster-{datetime.now(timezone.utc):%Y-%m-%d}.xlsx"
@@ -1490,13 +1630,39 @@ async def admin_roster_xlsx(admin: dict = Depends(get_current_admin)):
 
 @api_router.get("/admin/registrations")
 async def admin_list_registrations(admin: dict = Depends(get_current_admin)):
-    docs = await db.registrations.find(CONFIRMED).sort("created_at", -1).to_list(1000)
+    docs = (
+        await db.registrations.find(CONFIRMED, WITHOUT_AGREEMENTS)
+        .sort("created_at", -1)
+        .to_list(1000)
+    )
     return [_clean(d) for d in docs]
+
+
+@api_router.get("/admin/registrations/{reg_id}/agreements")
+async def admin_registration_agreements(
+    reg_id: str, admin: dict = Depends(get_current_admin)
+):
+    """One rider's signed waiver and rules, with the wording they signed."""
+    object_id = parse_object_id(reg_id, detail="Invalid registration identifier")
+    doc = await db.registrations.find_one({"_id": object_id})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Registration not found")
+    return {
+        "id": str(doc["_id"]),
+        "rider_name": doc.get("rider_name"),
+        "date_of_birth": doc.get("date_of_birth"),
+        "age": doc.get("age"),
+        "parent_guardian": doc.get("parent_guardian") or "",
+        "classes": doc.get("classes", []),
+        "teammate_name": doc.get("teammate_name") or "",
+        "teammate_date_of_birth": doc.get("teammate_date_of_birth"),
+        "agreements": doc.get("agreements"),
+    }
 
 
 @api_router.get("/admin/stats")
 async def admin_stats(admin: dict = Depends(get_current_admin)):
-    docs = await db.registrations.find(CONFIRMED).to_list(2000)
+    docs = await db.registrations.find(CONFIRMED, WITHOUT_AGREEMENTS).to_list(2000)
     total_riders = len(docs)
     paid = [d for d in docs if d.get("payment_status") == "paid"]
     total_entries = sum(int(d.get("entries", 0)) for d in docs)
@@ -1533,7 +1699,7 @@ async def admin_update_registration(
     result = await db.registrations.update_one({"_id": object_id}, {"$set": updates})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Registration not found")
-    doc = await db.registrations.find_one({"_id": object_id})
+    doc = await db.registrations.find_one({"_id": object_id}, WITHOUT_AGREEMENTS)
     detail = ", ".join(f"{k}={v}" for k, v in updates.items() if k != "updated_at")
     await log_admin_action(
         admin.get("email"), "registration.update", target=reg_id, detail=detail

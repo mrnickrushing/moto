@@ -64,6 +64,18 @@ def _date(value) -> str:
         return str(value)
 
 
+def _waiver(doc: dict) -> str:
+    return "Signed" if doc.get("waiver_signed") else "Not on file"
+
+
+def _teammate(doc: dict) -> str:
+    """The second Ranch Wrangler participant, and whether they have signed."""
+    name = doc.get("teammate_name") or ""
+    if not name:
+        return ""
+    return f"{name} (signed)" if doc.get("teammate_signed") else f"{name} (signs at check-in)"
+
+
 def _by_name(doc: dict) -> str:
     return (doc.get("rider_name") or "").casefold()
 
@@ -131,6 +143,8 @@ def build_workbook(registrations: list[dict], sponsors: list[dict], class_order:
                 reg.get("emergency_phone", ""),
                 _status(reg),
                 _method(reg),
+                _waiver(reg),
+                _teammate(reg),
                 "",
             ]
         )
@@ -140,7 +154,8 @@ def build_workbook(registrations: list[dict], sponsors: list[dict], class_order:
         [
             ("Class", 28), ("#", 5), ("Rider", 24), ("Age", 6), ("Parent / Guardian", 22),
             ("Phone", 16), ("Emergency contact", 22), ("Relationship", 14),
-            ("Emergency phone", 16), ("Status", 10), ("Payment", 18), ("Checked in", 11),
+            ("Emergency phone", 16), ("Status", 10), ("Payment", 18), ("Waiver", 12),
+            ("Teammate", 30), ("Checked in", 11),
         ],
         roster_rows,
         first=True,
@@ -164,6 +179,8 @@ def build_workbook(registrations: list[dict], sponsors: list[dict], class_order:
             reg.get("emergency_name", ""),
             reg.get("emergency_relationship", ""),
             reg.get("emergency_phone", ""),
+            _waiver(reg),
+            _teammate(reg),
             _date(reg.get("created_at")),
         ]
         for reg in riders
@@ -175,7 +192,7 @@ def build_workbook(registrations: list[dict], sponsors: list[dict], class_order:
             ("Rider", 24), ("Age", 6), ("Date of birth", 13), ("Classes", 30), ("Entries", 8),
             ("Total", 10), ("Status", 10), ("Payment", 18), ("Parent / Guardian", 22),
             ("Email", 28), ("Phone", 16), ("Emergency contact", 22), ("Relationship", 14),
-            ("Emergency phone", 16), ("Registered", 12),
+            ("Emergency phone", 16), ("Waiver", 12), ("Teammate", 30), ("Registered", 12),
         ],
         rider_rows,
     )

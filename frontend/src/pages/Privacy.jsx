@@ -30,6 +30,7 @@ export default function Privacy() {
         <div className="max-w-[800px] mx-auto px-5 sm:px-8">
           <Section title="What We Collect">
             <p>When you register a rider, we collect the rider's name, date of birth, class selections, parent/guardian name, email, phone number, and emergency contact information. This is the same information a paper registration packet would ask for — we just collect it online.</p>
+            <p>Registration also includes the liability waiver and the event rules, signed online. We keep the signature and initials, the name of the person who signed, the wording they signed, and when it was signed, along with the IP address and browser it was signed from — the usual record that shows an online signature is genuine. For a Ranch Wrangler Racing team we also collect the teammate's name, date of birth and signature.</p>
             <p>If you contact us or inquire about sponsoring, we collect the name, email, phone number, and message you provide.</p>
             <p>If you're an event admin, we store your email, name, and a securely hashed password (never the password itself). If you enable two-factor authentication, we store a hashed copy of your authenticator secret and backup codes — never in a form that could be used to sign in as you if our database were ever exposed.</p>
           </Section>

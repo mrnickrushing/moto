@@ -99,6 +99,14 @@ function RegistrationForm({ r }) {
           className="col-span-3"
         />
         <Field label="Payment" value={paymentLabel(r.payment_method)} />
+        <Field label="Waiver & Rules" value={r.waiver_signed ? "Signed online" : "Not on file: sign at check-in"} className="col-span-2" />
+        {r.teammate_name ? (
+          <Field
+            label="Ranch Wrangler Teammate"
+            value={`${r.teammate_name}${r.teammate_signed ? " (waiver signed)" : " (signs waiver at check-in)"}`}
+            className="col-span-2"
+          />
+        ) : null}
       </div>
       <div className="mb-4">
         <p className="text-[10px] uppercase tracking-widest text-neutral-500 mb-1">

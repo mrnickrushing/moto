@@ -98,7 +98,16 @@ function ClassTable({ group }) {
             {riders.map((r, i) => (
               <tr key={r.id} className="border-t border-neutral-400 align-top">
                 <td className="py-1 pr-2 text-neutral-500">{i + 1}</td>
-                <td className="py-1 pr-2 font-bold">{r.rider_name}</td>
+                <td className="py-1 pr-2 font-bold">
+                  {r.rider_name}
+                  {cls?.group === "team" && r.teammate_name ? (
+                    <span className="block font-semibold">
+                      &amp; {r.teammate_name}
+                      {r.teammate_signed ? "" : <span className="font-normal italic"> (signs waiver at check-in)</span>}
+                    </span>
+                  ) : null}
+                  {r.waiver_signed ? null : <span className="block font-normal italic text-[10px]">No waiver on file</span>}
+                </td>
                 <td className="py-1 pr-2">{r.age}</td>
                 <td className="py-1 pr-2">{r.parent_guardian || "—"}</td>
                 <td className="py-1 pr-2 whitespace-nowrap">{r.phone}</td>

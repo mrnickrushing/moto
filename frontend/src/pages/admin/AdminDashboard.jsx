@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   Settings,
   ListOrdered,
+  FileSignature,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import api, { API } from "@/lib/api";
@@ -200,6 +201,19 @@ export default function AdminDashboard() {
                     <div>
                       <p className="font-bold text-white">{r.rider_name}</p>
                       <p className="font-mono text-xs text-zinc-500">Age {r.age}</p>
+                      {r.waiver_signed ? (
+                      <Link to={`/admin/waiver/${r.id}`} data-testid={`waiver-link-${r.id}`} className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest text-brand-cyan hover:text-brand-yellow">
+                        <FileSignature size={12} /> Signed waiver
+                      </Link>
+                    ) : (
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-brand-pink">No waiver on file</span>
+                    )}
+                    {r.teammate_name ? (
+                      <span className="block font-mono text-[11px] text-zinc-400">
+                        Teammate: {r.teammate_name}
+                        {r.teammate_signed ? "" : " (signs at check-in)"}
+                      </span>
+                    ) : null}
                     </div>
                     <span className={`font-mono text-[10px] uppercase tracking-widest px-2 py-1 border shrink-0 ${r.payment_status === "paid" ? "border-brand-yellow text-brand-yellow" : "border-brand-pink text-brand-pink"}`}>
                       {r.payment_status}
@@ -256,6 +270,19 @@ export default function AdminDashboard() {
                       <td className="p-4">
                         <p className="font-bold text-white">{r.rider_name}</p>
                         <p className="font-mono text-xs text-zinc-500">Age {r.age}</p>
+                        {r.waiver_signed ? (
+                      <Link to={`/admin/waiver/${r.id}`} data-testid={`waiver-link-${r.id}`} className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest text-brand-cyan hover:text-brand-yellow">
+                        <FileSignature size={12} /> Signed waiver
+                      </Link>
+                    ) : (
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-brand-pink">No waiver on file</span>
+                    )}
+                    {r.teammate_name ? (
+                      <span className="block font-mono text-[11px] text-zinc-400">
+                        Teammate: {r.teammate_name}
+                        {r.teammate_signed ? "" : " (signs at check-in)"}
+                      </span>
+                    ) : null}
                       </td>
                       <td className="p-4 text-sm text-zinc-400">
                         <p className="break-all">{r.email}</p>

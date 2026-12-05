@@ -45,17 +45,58 @@ export const EVENTS = [
   },
 ];
 
+// Every class is one entry at EVENT.price. `min`/`max` are the rider's age on
+// EVENT.ageCutoff. The name a registration stores is `${cc} ${label} (${age})`
+// (see classLabel in lib/roster.js); the server accepts exactly those names
+// (CLASS_ORDER in backend/server.py), so change both together.
 export const CLASSES = [
-  { id: "50cc-peewee", cc: "50cc", label: "Pee-Wee", age: "4–6 yrs", note: "Parent must be present in arena", accent: "yellow" },
-  { id: "50cc-78", cc: "50cc", label: "Junior", age: "7–8 yrs", note: "", accent: "yellow" },
-  { id: "65cc-79", cc: "65cc", label: "Class A", age: "7–9 yrs", note: "", accent: "cyan" },
-  { id: "65cc-1012", cc: "65cc", label: "Class B", age: "10–12 yrs", note: "", accent: "cyan" },
-  { id: "85cc-810", cc: "85cc", label: "Class A", age: "8–10 yrs", note: "", accent: "pink" },
-  { id: "85cc-1112", cc: "85cc", label: "Class B", age: "11–12 yrs", note: "", accent: "pink" },
-  { id: "110cc-open", cc: "110cc", label: "Open", age: "12 & Under", note: "Cash payout + champion buckle", accent: "yellow" },
-  { id: "teen", cc: "TEEN", label: "Teen Class", age: "13–17 yrs", note: "Bike size 110 & under", accent: "cyan" },
-  { id: "adult", cc: "ADULT", label: "Adult Class", age: "18 & Over", note: "Cash payout for first place", accent: "pink" },
+  { id: "50cc-peewee", group: "moto", cc: "50cc", label: "Pee-Wee", age: "3–5 yrs", min: 3, max: 5, note: "Parent must be present in arena", accent: "yellow" },
+  { id: "50cc-68", group: "moto", cc: "50cc", label: "Junior", age: "6–8 yrs", min: 6, max: 8, note: "", accent: "yellow" },
+  { id: "65cc-79", group: "moto", cc: "65cc", label: "Class A", age: "7–9 yrs", min: 7, max: 9, note: "", accent: "cyan" },
+  { id: "65cc-1012", group: "moto", cc: "65cc", label: "Class B", age: "10–12 yrs", min: 10, max: 12, note: "", accent: "cyan" },
+  { id: "85cc-913", group: "moto", cc: "85cc", label: "Open", age: "9–13 yrs", min: 9, max: 13, note: "", accent: "pink" },
+  { id: "110cc-open", group: "moto", cc: "110cc", label: "Open", age: "13 & Under", min: 0, max: 13, note: "", accent: "yellow" },
+  { id: "teen", group: "moto", cc: "TEEN", label: "Teen Class", age: "13–17 yrs", min: 13, max: 17, note: "Open cc", accent: "cyan" },
+  { id: "adult", group: "moto", cc: "ADULT", label: "Adult Class", age: "18 & Over", min: 18, max: 200, note: "Open cc · 1st place cash prize", accent: "pink" },
+  { id: "ebike-12", group: "ebike", cc: '12"', label: "eBike", age: "3–5 yrs", min: 3, max: 5, note: "", accent: "cyan" },
+  { id: "ebike-16", group: "ebike", cc: '16"', label: "eBike", age: "6–9 yrs", min: 6, max: 9, note: "", accent: "pink" },
+  { id: "ebike-1820", group: "ebike", cc: '18"–20"', label: "eBike", age: "9–12 yrs", min: 9, max: 12, note: "", accent: "yellow" },
 ];
+
+export const MOTO_CLASSES = CLASSES.filter((c) => c.group === "moto");
+export const EBIKE_CLASSES = CLASSES.filter((c) => c.group === "ebike");
+
+// The team event: one entry is two people, and it has its own price. Shaped
+// like a class so it is stored, priced and rostered the same way.
+export const WRANGLER = {
+  id: "ranch-wrangler",
+  group: "team",
+  cc: "Ranch Wrangler",
+  label: "Racing",
+  name: "Ranch Wrangler Racing",
+  age: "18 & Over",
+  min: 18,
+  max: 200,
+  price: 50,
+  teamSize: 2,
+  note: "Cash prize for the winning team",
+  accent: "pink",
+};
+
+// Everything a rider can enter, in roster order.
+export const ENTRIES = [...CLASSES, WRANGLER];
+export const entryPrice = (c) => c.price ?? EVENT.price;
+
+// Sponsor levels. The server sets the real prices (SPONSOR_PRICES in
+// backend/server.py); `id` is what a sponsorship is stored under.
+export const SPONSOR_TIERS = [
+  { id: "Mayhem Unleashed", slug: "mayhem-unleashed", price: 500, accent: "yellow", perks: ["Custom banner", "Hat", "Sweatshirt"] },
+  { id: "Full Throttle", slug: "full-throttle", price: 250, accent: "cyan", perks: ["Custom banner", "Hat"] },
+  { id: "Revved Up", slug: "revved-up", price: 150, accent: "pink", perks: ["Custom banner"] },
+];
+// What every level above gets.
+export const SPONSOR_PERKS = ["Social media shoutout", "Website advertisement", "Announcement during the event"];
+
 
 
 // To add a sponsor logo: drop the image in `frontend/public/images/sponsors/`
