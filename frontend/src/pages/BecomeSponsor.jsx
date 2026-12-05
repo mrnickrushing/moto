@@ -1,16 +1,21 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowRight, Check, Handshake, Lock } from "lucide-react";
+import { ArrowRight, Check, Handshake, Lock, Megaphone } from "lucide-react";
 import { Reveal } from "@/components/motion";
 import Kicker from "@/components/Kicker";
 import api, { formatApiErrorDetail } from "@/lib/api";
+import { SPONSOR_PERKS, SPONSOR_TIERS } from "@/data/rodeo";
 
+const TONE = {
+  yellow: { border: "border-brand-yellow", text: "text-brand-yellow" },
+  cyan: { border: "border-brand-cyan", text: "text-brand-cyan" },
+  pink: { border: "border-brand-pink", text: "text-brand-pink" },
+};
 // Prices are set by the server too; these are for display.
 const TIERS = [
-  { id: "Gold Sponsor", name: "Gold", price: 500, accent: "border-brand-yellow", text: "text-brand-yellow", blurb: "Top billing on the site and at the arena." },
-  { id: "Silver Sponsor", name: "Silver", price: 250, accent: "border-zinc-300", text: "text-zinc-200", blurb: "Your business on the site and at the arena." },
-  { id: "Custom amount", name: "Custom", price: null, accent: "border-brand-cyan", text: "text-brand-cyan", blurb: "Back the riders with any amount you choose." },
+  ...SPONSOR_TIERS.map((t) => ({ ...t, name: t.id, accent: TONE[t.accent].border, text: TONE[t.accent].text })),
+  { id: "Custom amount", slug: "custom", name: "Custom Donation", price: null, accent: "border-zinc-300", text: "text-zinc-200", perks: [], blurb: "Back the riders with any amount you choose." },
 ];
 const CUSTOM_MIN = 25;
 const CUSTOM_MAX = 10000;
@@ -21,7 +26,7 @@ const empty = {
   contact_name: "",
   email: "",
   phone: "",
-  tier: "Gold Sponsor",
+  tier: SPONSOR_TIERS[0].id,
   amount: "",
   message: "",
 };
@@ -101,7 +106,7 @@ export default function BecomeSponsor() {
               </div>
               <fieldset className="sm:col-span-2">
                 <legend className={labelCls}>Sponsorship Level</legend>
-                <div className="grid sm:grid-cols-3 gap-3" data-testid="sponsor-tier">
+                <div className="grid sm:grid-cols-2 gap-3" data-testid="sponsor-tier">
                   {TIERS.map((t) => {
                     const active = form.tier === t.id;
                     return (
@@ -109,19 +114,45 @@ export default function BecomeSponsor() {
                         key={t.id}
                         type="button"
                         aria-pressed={active}
-                        data-testid={"sponsor-tier-" + t.name.toLowerCase()}
+                        data-testid={"sponsor-tier-" + t.slug}
                         onClick={() => setForm({ ...form, tier: t.id })}
-                        className={"relative text-left border-2 p-5 transition-colors " + (active ? t.accent + " bg-white/5" : "border-ink-800 bg-black hover:border-zinc-500")}
+                        className={"relative flex flex-col items-start justify-start text-left border-2 p-5 sm:p-6 transition-colors " + (active ? t.accent + " bg-white/5" : "border-ink-800 bg-black hover:border-zinc-500")}
                       >
                         <span className={"absolute top-4 right-4 w-6 h-6 border-2 flex items-center justify-center " + (active ? "border-brand-yellow bg-brand-yellow" : "border-ink-800")}>
                           {active && <Check size={14} className="text-black" strokeWidth={3} />}
                         </span>
-                        <p className={"font-anton uppercase text-2xl leading-none " + t.text}>{t.name}</p>
-                        <p className="font-mono font-extrabold text-3xl mt-3 tabular-nums">{t.price ? usd(t.price) : "Any $"}</p>
-                        <p className="text-xs text-zinc-400 mt-3 leading-relaxed">{t.blurb}</p>
+                        <p className={"font-anton uppercase text-2xl sm:text-3xl leading-none pr-9 " + t.text}>{t.name}</p>
+                        <p className="font-mono font-extrabold text-4xl mt-3 tabular-nums">{t.price ? usd(t.price) : "Any $"}</p>
+                        {t.perks.length > 0 ? (
+                          <ul className="mt-4 space-y-1.5">
+                            {t.perks.map((perk) => (
+                              <li key={perk} className="flex items-center gap-2 text-sm text-zinc-200">
+                                <Check size={14} className={"shrink-0 " + t.text} strokeWidth={3} />
+                                {perk}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-sm text-zinc-400 mt-4 leading-relaxed">{t.blurb}</p>
+                        )}
                       </button>
                     );
                   })}
+                </div>
+                <div className="mt-3 border-2 border-ink-800 bg-black p-5 flex items-start gap-4" data-testid="sponsor-perks">
+                  <Megaphone className="text-brand-pink shrink-0" size={24} />
+                  <div>
+                    <p className="font-mono uppercase text-xs tracking-widest text-zinc-400">
+                      All {SPONSOR_TIERS.length} sponsor levels also get
+                    </p>
+                    <ul className="flex flex-wrap gap-2 mt-3">
+                      {SPONSOR_PERKS.map((perk) => (
+                        <li key={perk} className="font-mono uppercase text-[11px] tracking-widest border border-brand-yellow/60 text-brand-yellow px-2.5 py-1">
+                          {perk}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               </fieldset>
               {custom && (
@@ -153,7 +184,8 @@ export default function BecomeSponsor() {
               <Handshake className="text-brand-pink shrink-0" size={30} />
               <p className="font-mono text-sm text-zinc-300">
                 Next you'll pay securely through PayPal, with Venmo, PayPal or a debit/credit card. Once
-                it's paid you're on the board, and we'll follow up personally about your logo and shout-out.
+                it's paid you're on the board, and we'll follow up personally about your banner, logo and
+                shoutout, plus hat and sweatshirt sizes where your level includes them.
               </p>
             </div>
 

@@ -29,6 +29,7 @@ import AdminDashboard from "@/pages/admin/AdminDashboard";
 import AdminSettings from "@/pages/admin/AdminSettings";
 import AdminPrint from "@/pages/admin/AdminPrint";
 import AdminRoster from "@/pages/admin/AdminRoster";
+import AdminWaiver from "@/pages/admin/AdminWaiver";
 import NotFound from "@/pages/NotFound";
 
 function ScrollToTop() {
@@ -114,6 +115,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <AdminRoster />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/waiver/:id"
+              element={
+                <ProtectedRoute>
+                  <AdminWaiver />
                 </ProtectedRoute>
               }
             />

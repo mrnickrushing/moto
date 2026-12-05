@@ -22,11 +22,11 @@ import SponsorLogo from "@/components/SponsorLogo";
 import FlyerLightbox from "@/components/FlyerLightbox";
 import HypeReel from "@/components/HypeReel";
 import NotifyNextYear from "@/components/NotifyNextYear";
-import { EVENT, EVENTS, IMAGES, SPONSORS, FLYERS, accentClass } from "@/data/rodeo";
+import { CLASSES, EVENT, EVENTS, IMAGES, SPONSORS, FLYERS, accentClass } from "@/data/rodeo";
 
 const RACE_FACTS = [
   { value: "3", label: "Events", icon: Flag },
-  { value: "9", label: "Classes", icon: Gauge },
+  { value: String(CLASSES.length), label: "Classes", icon: Gauge },
   { value: "$", label: "Cash Payout", icon: Trophy },
   { value: "1", label: "Champion Buckle", icon: Zap },
 ];
@@ -51,7 +51,7 @@ const CHAPTERS = [
   {
     num: "03",
     title: "Champions Take More",
-    body: "First place earns a cash payout. The 110cc 12 & Under champion takes home a custom buckle sponsored by Gold's Bakery.",
+    body: "First place in 18 & Over earns a cash prize, and Ranch Wrangler Racing pays its winning team. The 110cc champion takes home a custom buckle sponsored by Gold's Bakery.",
   },
 ];
 
@@ -162,7 +162,7 @@ export default function Home() {
             >
               <div className="price-burst w-52 h-52 lg:w-64 lg:h-64 bg-brand-yellow text-black flex flex-col items-center justify-center text-center poster-shadow-pink">
                 <span className="font-display text-7xl lg:text-8xl leading-none">${EVENT.price}</span>
-                <span className="font-condensed font-extrabold uppercase tracking-[0.12em] text-xl">Per Rider</span>
+                <span className="font-condensed font-extrabold uppercase tracking-[0.12em] text-xl">Per Class</span>
               </div>
               <p className="font-brush text-brand-orange text-3xl -rotate-6 text-center mt-4">3 events per entry</p>
             </motion.aside>

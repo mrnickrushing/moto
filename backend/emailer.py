@@ -268,6 +268,23 @@ def paid_line(doc: dict) -> str:
     return f"${total:.0f} — payment clearing at PayPal"
 
 
+def _signed_line(reg: dict) -> str:
+    """Who signed the waiver and rules, for a registration that has them."""
+    signed = reg.get("agreements") or {}
+    if not signed.get("signer_name"):
+        return ""
+    return f"Signed online by {signed['signer_name']}"
+
+
+def _teammate_line(reg: dict) -> str:
+    name = reg.get("teammate_name")
+    if not name:
+        return ""
+    if reg.get("teammate_signed"):
+        return f"{name} (waiver signed)"
+    return f"{name} (signs the waiver at check-in)"
+
+
 def registration_rider_email(reg: dict) -> tuple[str, str]:
     classes = reg.get("classes") or []
     classes_html = "".join(
@@ -286,8 +303,10 @@ def registration_rider_email(reg: dict) -> tuple[str, str]:
         style="margin:8px 0 18px 0;border-top:2px solid {_BORDER};border-bottom:2px solid {_BORDER};">
         {_rows([
             ("Rider", reg.get("rider_name")),
+            ("Teammate", _teammate_line(reg)),
             ("Entries", f"{len(classes)} class{'es' if len(classes) != 1 else ''}"),
             ("Total", total_row),
+            ("Waiver & rules", _signed_line(reg)),
         ])}
       </table>
       <p style="margin:0 0 6px 0;color:{_MUTED};font-size:12px;text-transform:uppercase;letter-spacing:1.5px;">Your classes</p>
@@ -315,8 +334,10 @@ def registration_organizer_email(reg: dict) -> tuple[str, str]:
             ("Phone", reg.get("phone")),
             ("Emergency", f"{reg.get('emergency_name','')} ({reg.get('emergency_relationship','')}) {reg.get('emergency_phone','')}"),
             ("Classes", ", ".join(classes)),
+            ("Teammate", _teammate_line(reg)),
             ("Entries", len(classes)),
             ("Total", paid_line(reg)),
+            ("Waiver & rules", _signed_line(reg)),
         ])}
       </table>
       {_button(site_url() + "/admin", "Open Admin Dashboard")}

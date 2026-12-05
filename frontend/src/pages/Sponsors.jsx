@@ -3,7 +3,7 @@ import { Heart, ArrowRight, ArrowUpRight } from "lucide-react";
 import { Reveal } from "@/components/motion";
 import Kicker from "@/components/Kicker";
 import SponsorLogo from "@/components/SponsorLogo";
-import { SPONSORS } from "@/data/rodeo";
+import { SPONSORS, SPONSOR_PERKS, SPONSOR_TIERS, accentClass } from "@/data/rodeo";
 
 export default function Sponsors() {
   const featured = SPONSORS[0];
@@ -90,7 +90,20 @@ export default function Sponsors() {
               Want To <span className="text-brand-pink">Sponsor</span> The Mayhem?
             </h2>
             <p className="text-zinc-400 text-lg mt-6 max-w-xl mx-auto">
-              Get your business in front of the whole riding community. Reach out and join the Moto Mayhem family.
+              Get your business in front of the whole riding community. Pick a level and join the Moto Mayhem family.
+            </p>
+            <ul className="grid sm:grid-cols-3 gap-px mt-10 max-w-4xl mx-auto text-left" data-testid="sponsor-levels">
+              {SPONSOR_TIERS.map((t) => (
+                <li key={t.id} className="bg-black border-2 border-ink-800 p-6">
+                  <p className={`font-anton uppercase text-2xl leading-none ${accentClass[t.accent]}`}>{t.id}</p>
+                  <p className="font-mono font-extrabold text-4xl mt-3 tabular-nums">${t.price}</p>
+                  <p className="text-sm text-zinc-300 mt-3">{t.perks.join(" · ")}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="font-mono text-sm text-zinc-400 mt-5 max-w-2xl mx-auto">
+              Every level also gets a {SPONSOR_PERKS.map((p) => p.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " and an $1")}.
+              Or give a custom amount.
             </p>
             <Link
               to="/become-a-sponsor"

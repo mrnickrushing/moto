@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronDown, ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/motion";
 import Kicker from "@/components/Kicker";
-import { EVENT, CLASSES } from "@/data/rodeo";
+import { EBIKE_CLASSES, EVENT, MOTO_CLASSES, SPONSOR_TIERS, WRANGLER } from "@/data/rodeo";
 
 const FAQS = [
   {
@@ -16,15 +16,23 @@ const FAQS = [
   },
   {
     q: "How much does it cost to enter?",
-    a: "$100 per rider covers all three events (Barrels, Pole Whipping, Single Stake). Pole Whipping is also available as a standalone $50 entry with a cash payout for 1st place.",
+    a: `$${EVENT.price} per class, moto or eBike, covers all three events (Barrels, Pole Whipping, Single Stake). ${WRANGLER.name} is $${WRANGLER.price} per team of two. Pole Whipping is also available as a standalone $50 entry with a cash payout for 1st place.`,
   },
   {
     q: "What classes can my rider enter?",
-    a: `Classes run by bike size and age: ${CLASSES.map((c) => `${c.cc} ${c.label} (${c.age})`).join(", ")}. Riders can enter multiple classes if their age and bike size qualify.`,
+    a: `Moto classes run by bike size and age: ${MOTO_CLASSES.map((c) => `${c.cc} ${c.label} (${c.age})`).join(", ")}. eBike classes run by wheel size and age: ${EBIKE_CLASSES.map((c) => `${c.cc} (${c.age})`).join(", ")}. Ages are as of ${EVENT.ageCutoff}. Riders can enter multiple classes if their age and bike qualify.`,
+  },
+  {
+    q: `What is ${WRANGLER.name}?`,
+    a: `A team event for adults: ${WRANGLER.teamSize} participants per entry, $${WRANGLER.price} per entry, and both teammates must be 18 or older. There's a cash prize for the winning team. Add it on the Register page and enter your teammate's name there.`,
   },
   {
     q: "What bikes and gear are required?",
-    a: "50cc, 65cc, 85cc, and 110cc dirt bikes only — no paddle tires, no electric bikes, and engines must be stock (exhaust modifications are OK). Every rider needs a helmet, boots, pants, and a long sleeve shirt. Bikes and gear are checked at check-in.",
+    a: "Moto classes run 50cc, 65cc, 85cc and 110cc dirt bikes, and the 13–17 and 18 & Over classes are open cc. eBike classes run 12\", 16\" and 18\"–20\" wheels. No paddle tires, and engines must be stock (exhaust modifications are OK). Every rider needs a helmet, boots, pants, and a long sleeve shirt. Bikes and gear are checked at check-in.",
+  },
+  {
+    q: "Do I need to sign a waiver?",
+    a: "Yes. The liability waiver and the rules are signed online as part of registration: you initial each rule and sign both, with a finger on your phone or by typing your name. A parent or guardian signs for riders under 18. It takes about two minutes and means no paper forms at check-in.",
   },
   {
     q: "How is the event scored?",
@@ -41,12 +49,12 @@ const FAQS = [
     a: "Online when you register, with Venmo, PayPal or a debit/credit card. Payments are handled securely by PayPal, and your spot is registered once the payment goes through.",
   },
   {
-    q: "My rider is 4–6 years old (50cc Pee-Wee) — can I be in the arena?",
-    a: "Yes — parents are allowed in the arena for the 50cc (4–6) class only, and will be walked through where to stand at the safety meeting so nobody trips the timers.",
+    q: "My rider is 3–5 years old (50cc Pee-Wee) — can I be in the arena?",
+    a: "Yes — parents are allowed in the arena for the 50cc Pee-Wee (3–5) class only, and will be walked through where to stand at the safety meeting so nobody trips the timers.",
   },
   {
     q: "Can my business sponsor the event?",
-    a: "Absolutely — sponsors make this event possible. Check out the Become a Sponsor page to get started.",
+    a: `Absolutely — sponsors make this event possible. There are three levels: ${SPONSOR_TIERS.map((t) => `${t.id} ($${t.price}: ${t.perks.join(", ").toLowerCase()})`).join("; ")}. Every level also gets a social media shoutout, a website advertisement and an announcement during the event, and you can give a custom amount instead. Check out the Become a Sponsor page to get started.`,
   },
 ];
 

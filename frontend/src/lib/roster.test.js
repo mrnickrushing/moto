@@ -1,4 +1,4 @@
-import { CLASSES } from "../data/rodeo";
+import { CLASSES, ENTRIES, WRANGLER } from "../data/rodeo";
 import { classLabel, groupByClass, rosterTotals } from "./roster";
 
 const peewee = classLabel(CLASSES[0]);
@@ -16,17 +16,23 @@ const reg = (name, classes, paid, extra = {}) => ({
 
 test("class names match what the API accepts", () => {
   // Same strings as ALLOWED_CLASSES in backend/server.py.
-  expect(CLASSES.map(classLabel)).toEqual([
-    "50cc Pee-Wee (4–6 yrs)",
-    "50cc Junior (7–8 yrs)",
+  // Same strings, in the same order, as CLASS_ORDER in backend/server.py.
+  expect(ENTRIES.map(classLabel)).toEqual([
+    "50cc Pee-Wee (3–5 yrs)",
+    "50cc Junior (6–8 yrs)",
     "65cc Class A (7–9 yrs)",
     "65cc Class B (10–12 yrs)",
-    "85cc Class A (8–10 yrs)",
-    "85cc Class B (11–12 yrs)",
-    "110cc Open (12 & Under)",
+    "85cc Open (9–13 yrs)",
+    "110cc Open (13 & Under)",
     "TEEN Teen Class (13–17 yrs)",
     "ADULT Adult Class (18 & Over)",
+    '12" eBike (3–5 yrs)',
+    '16" eBike (6–9 yrs)',
+    '18"–20" eBike (9–12 yrs)',
+    "Ranch Wrangler Racing (18 & Over)",
   ]);
+  expect(classLabel(WRANGLER)).toBe("Ranch Wrangler Racing (18 & Over)");
+  expect(CLASSES).not.toContain(WRANGLER);
 });
 
 test("riders are grouped by class in site order, A-Z, and listed under every class they entered", () => {
@@ -35,7 +41,7 @@ test("riders are grouped by class in site order, A-Z, and listed under every cla
     reg("Adam", [teen, peewee], false),
     reg("bea", [peewee], true),
   ]);
-  expect(groups).toHaveLength(CLASSES.length);
+  expect(groups).toHaveLength(ENTRIES.length);
   expect(groups[0].riders.map((r) => r.rider_name)).toEqual(["Adam", "bea"]);
   const teenGroup = groups.find((g) => g.key === teen);
   expect(teenGroup.riders.map((r) => r.rider_name)).toEqual(["Adam", "zoe"]);

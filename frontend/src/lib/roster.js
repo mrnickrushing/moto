@@ -1,4 +1,4 @@
-import { CLASSES, EVENT } from "../data/rodeo";
+import { ENTRIES, EVENT } from "../data/rodeo";
 
 // The name a registration stores for a class, exactly as Register.jsx sends it
 // and the API's ALLOWED_CLASSES accepts it.
@@ -15,7 +15,7 @@ export const isPaid = (r) => r.payment_status === "paid";
 // the printout shows a class nobody entered rather than silently leaving it out.
 // A class name the site no longer offers lands in "Other" instead of vanishing.
 export function groupByClass(regs) {
-  const known = CLASSES.map((c) => ({ key: classLabel(c), cls: c, riders: [] }));
+  const known = ENTRIES.map((c) => ({ key: classLabel(c), cls: c, riders: [] }));
   const index = new Map(known.map((g) => [g.key, g]));
   const other = { key: "Other", cls: null, riders: [] };
   for (const r of regs) {
