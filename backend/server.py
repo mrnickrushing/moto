@@ -1953,6 +1953,12 @@ if _FRONTEND_BUILD.is_dir():
     if _images_dir.is_dir():
         app.mount("/images", StaticFiles(directory=str(_images_dir)), name="images")
 
+    # Public videos (/videos/*.mp4 and their posters). Same confinement as /images;
+    # StaticFiles answers byte-range requests, which Safari needs to play video.
+    _videos_dir = _FRONTEND_BUILD / "videos"
+    if _videos_dir.is_dir():
+        app.mount("/videos", StaticFiles(directory=str(_videos_dir)), name="videos")
+
     # Root build artifacts are explicitly mapped so a request path is never used
     # to construct a filesystem path. All bundled assets live under /static.
     _public_build_filenames = [
