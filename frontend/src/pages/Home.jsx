@@ -21,6 +21,7 @@ import Memorial from "@/components/Memorial";
 import SponsorLogo from "@/components/SponsorLogo";
 import FlyerLightbox from "@/components/FlyerLightbox";
 import HypeReel from "@/components/HypeReel";
+import RecapFilm from "@/components/RecapFilm";
 import NotifyNextYear from "@/components/NotifyNextYear";
 import { CLASSES, EVENT, EVENTS, IMAGES, SPONSORS, FLYERS, accentClass } from "@/data/rodeo";
 
@@ -218,6 +219,9 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* RECAP FILM */}
+      <RecapFilm />
 
       <SectionMarquee items={["Ride Hard", "Cause Mayhem", "Have Fun", "Ione California"]} />
 
