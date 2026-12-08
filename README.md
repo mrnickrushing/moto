@@ -250,9 +250,10 @@ Three things are kept in two places and must change together:
 | --- | --- | --- |
 | Classes and the team event | `CLASSES` and `WRANGLER` in `frontend/src/data/rodeo.js` | `CLASS_ORDER`, `WRANGLER_CLASS` and the prices in `backend/server.py` |
 | Sponsor levels | `SPONSOR_TIERS` in `frontend/src/data/rodeo.js` | `SPONSOR_PRICES` in `backend/server.py` |
+| Checkout fees (office, medical standby; once per registration) | `REGISTRATION_FEES` in `frontend/src/data/rodeo.js` | `REGISTRATION_FEES` in `backend/server.py` |
 | Age cutoff | `EVENT.ageCutoff` in `frontend/src/data/rodeo.js` | `AGE_CUTOFF` in `backend/server.py` |
 
-The server sets every price; the site only displays them. `frontend/src/lib/roster.test.js` fails if the class names drift apart.
+The server sets every price; the site only displays them. `frontend/src/lib/roster.test.js` fails if the class names drift apart. To rename a class, also add the old name to `RENAMED_CLASSES` in `backend/server.py`: registrations stored under it are moved to the new name when the server starts. Sponsors carry the `season` they backed; `SPONSOR_SEASON` is the current event, and the Sponsors page lists every other season as past sponsors.
 
 The waiver and rules wording lives in one file, `frontend/src/data/agreements.json`, read by both the site and the server (the Docker image copies it next to the API). To change the wording, edit that file **and bump its `version`**: a page still showing the old wording is then asked to reload before signing. Each registration keeps a copy of the exact wording that was signed, so earlier signatures are unaffected.
 

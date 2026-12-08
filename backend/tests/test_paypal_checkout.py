@@ -56,7 +56,7 @@ def rider(**over):
         "date_of_birth": "2014-05-01",
         "age": 12,
         "tshirt_size": "YL",
-        "classes": ["65cc Class B (10–12 yrs)", "110cc Open (13 & Under)"],
+        "classes": ["65cc Outlaw (10–12 yrs)", "110cc Renegade (13 & Under)"],
         "agreements": signed(),
         "parent_guardian": "Test Parent",
         "email": "rider@example.com",
@@ -177,7 +177,7 @@ class CheckoutTest(unittest.TestCase):
 
     def test_registration_only_counts_after_payment(self):
         held = self.start(body=rider(rider_name="Pay First"))
-        self.assertEqual(held["total"], 200)
+        self.assertEqual(held["total"], 215)
         self.assertNotIn("Pay First", self.admin_names())
         self.sent.assert_not_called()
 
@@ -187,9 +187,9 @@ class CheckoutTest(unittest.TestCase):
 
         create = self.order(held["checkout_token"])
         # The server, not the browser, sets the amount.
-        self.assertEqual(create.await_args.kwargs["amount"], 200)
+        self.assertEqual(create.await_args.kwargs["amount"], 215)
 
-        r = self.capture(held["checkout_token"], captured(held["id"], "200.00", "venmo"))
+        r = self.capture(held["checkout_token"], captured(held["id"], "215.00", "venmo"))
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["payment_method"], "venmo")
         self.assertIn("Pay First", self.admin_names())
@@ -200,7 +200,7 @@ class CheckoutTest(unittest.TestCase):
         self.assertNotIn("expires_at", regs["Pay First"])
 
         # Paying twice (a second tab) does nothing more.
-        again = self.capture(held["checkout_token"], captured(held["id"], "200.00", "venmo"))
+        again = self.capture(held["checkout_token"], captured(held["id"], "215.00", "venmo"))
         self.assertEqual(again.status_code, 200)
         self.sent.assert_called_once()
 
@@ -227,7 +227,7 @@ class CheckoutTest(unittest.TestCase):
     def test_cannot_capture_an_order_from_elsewhere(self):
         held = self.start(body=rider(rider_name="Other Order"))
         self.order(held["checkout_token"], "ORDERAAA")
-        r = self.capture(held["checkout_token"], captured(held["id"], "200.00"), order_id="ORDERBBB")
+        r = self.capture(held["checkout_token"], captured(held["id"], "215.00"), order_id="ORDERBBB")
         self.assertEqual(r.status_code, 404)
 
     def test_unknown_token(self):
@@ -254,23 +254,23 @@ class CheckoutTest(unittest.TestCase):
     def test_ranch_wrangler_is_a_team_of_two_adults_at_its_own_price(self):
         adult = dict(date_of_birth="1990-03-03", age=36, parent_guardian="")
         team = dict(teammate_name="Team Mate", teammate_date_of_birth="1988-07-04")
-        both = ["ADULT Adult Class (18 & Over)", WRANGLER]
+        both = ["ADULT Hellraiser (18 & Over)", WRANGLER]
 
         held = self.start(body=rider(rider_name="Wrangler One", classes=both, **adult, **team))
-        self.assertEqual(held["total"], 150)
+        self.assertEqual(held["total"], 165)
         summary = self.client.get(f"/api/registrations/checkout/{held['checkout_token']}").json()
-        self.assertEqual([(line["name"], line["price"]) for line in summary["lines"]], [(both[0], 100), (WRANGLER, 50)])
+        self.assertEqual([(line["name"], line["price"]) for line in summary["lines"]], [(both[0], 100), (WRANGLER, 50), ("Office fee", 5), ("Medical standby fee", 10)])
         self.assertEqual(summary["teammate_name"], "Team Mate")
         create = self.order(held["checkout_token"])
-        self.assertEqual(create.await_args.kwargs["amount"], 150)
-        r = self.capture(held["checkout_token"], captured(held["id"], "150.00", "card"))
+        self.assertEqual(create.await_args.kwargs["amount"], 165)
+        r = self.capture(held["checkout_token"], captured(held["id"], "165.00", "card"))
         self.assertEqual(r.status_code, 200, r.text)
         listed = {d["rider_name"]: d for d in self.client.get("/api/admin/registrations").json()}["Wrangler One"]
         # The teammate did not sign online, so they sign at check-in.
         self.assertEqual((listed["teammate_name"], listed["teammate_signed"]), ("Team Mate", False))
 
         alone = self.start(body=rider(classes=[WRANGLER], agreements=signed(teammate_signature=dict(DRAWN)), **adult, **team))
-        self.assertEqual(alone["total"], 50)
+        self.assertEqual(alone["total"], 65)
         doc = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]].registrations.find_one(
             {"checkout_token": alone["checkout_token"]}
         )
@@ -295,7 +295,7 @@ class CheckoutTest(unittest.TestCase):
 
     def test_the_youngest_classes_take_a_three_year_old(self):
         held = self.start(body=rider(date_of_birth="2023-06-01", age=3, classes=["50cc Pee-Wee (3–5 yrs)", '12" eBike (3–5 yrs)']))
-        self.assertEqual(held["total"], 200)
+        self.assertEqual(held["total"], 215)
         gone = self.client.post("/api/registrations", json=rider(classes=["85cc Class A (8–10 yrs)"]))
         self.assertEqual(gone.status_code, 422)
 
@@ -319,7 +319,7 @@ class CheckoutTest(unittest.TestCase):
 
         held = self.start(body=rider(rider_name="Signed Kid"))
         self.order(held["checkout_token"])
-        self.capture(held["checkout_token"], captured(held["id"], "200.00", "venmo"))
+        self.capture(held["checkout_token"], captured(held["id"], "215.00", "venmo"))
         listed = {d["rider_name"]: d for d in self.client.get("/api/admin/registrations").json()}["Signed Kid"]
         self.assertTrue(listed["waiver_signed"])
         # Lists stay light: the signatures are read one registration at a time.
@@ -377,14 +377,14 @@ class CheckoutTest(unittest.TestCase):
         # Sent by a page opened before shirt sizes were dropped: accepted, not kept.
         held = self.start(body=rider(rider_name="=HYPERLINK(\"http://x\")", tshirt_size="YL"))
         self.order(held["checkout_token"])
-        self.capture(held["checkout_token"], captured(held["id"], "200.00", "venmo"))
+        self.capture(held["checkout_token"], captured(held["id"], "215.00", "venmo"))
         sp = self.start("/api/sponsor-inquiry", sponsor(business_name="Excel Feed", tier="Gold Sponsor"))
         wr = self.start(body=rider(
             rider_name="Excel Wrangler", date_of_birth="1990-03-03", age=36, parent_guardian="",
             classes=[WRANGLER], teammate_name="Excel Mate", teammate_date_of_birth="1988-07-04",
         ))
         self.order(wr["checkout_token"])
-        self.capture(wr["checkout_token"], captured(wr["id"], "50.00", "paypal"))
+        self.capture(wr["checkout_token"], captured(wr["id"], "65.00", "paypal"))
         sponsor_id = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]].sponsor_inquiries.find_one(
             {"checkout_token": sp["checkout_token"]}
         )["_id"]
@@ -410,7 +410,7 @@ class CheckoutTest(unittest.TestCase):
         self.assertEqual(cell.data_type, "s")
         # Classes follow the site's order.
         classes = [row[0] for row in roster[1:] if row[2] == cell.value]
-        self.assertEqual(classes, ["65cc Class B (10–12 yrs)", "110cc Open (13 & Under)"])
+        self.assertEqual(classes, ["65cc Outlaw (10–12 yrs)", "110cc Renegade (13 & Under)"])
         head = list(roster[0])
         team_row = next(row for row in roster[1:] if row[2] == "Excel Wrangler")
         self.assertEqual(team_row[0], WRANGLER)
@@ -418,7 +418,7 @@ class CheckoutTest(unittest.TestCase):
         self.assertEqual(team_row[head.index("Teammate")], "Excel Mate (signs at check-in)")
         self.assertEqual(head[-1], "Checked in")
         riders_sheet = {row[0]: row for row in wb["Riders"].iter_rows(min_row=2, values_only=True)}
-        self.assertEqual(riders_sheet["Excel Wrangler"][5], 50)
+        self.assertEqual(riders_sheet["Excel Wrangler"][5], 65)
 
         doc = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]].registrations.find_one({"_id": __import__("bson").ObjectId(held["id"])})
         self.assertNotIn("tshirt_size", doc)

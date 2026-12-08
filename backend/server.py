@@ -394,13 +394,13 @@ WRANGLER_PRICE = 50.0
 # the site sends (ENTRIES in frontend/src/data/rodeo.js): change both together.
 CLASS_ORDER = [
     "50cc Pee-Wee (3–5 yrs)",
-    "50cc Junior (6–8 yrs)",
-    "65cc Class A (7–9 yrs)",
-    "65cc Class B (10–12 yrs)",
-    "85cc Open (9–13 yrs)",
-    "110cc Open (13 & Under)",
-    "TEEN Teen Class (13–17 yrs)",
-    "ADULT Adult Class (18 & Over)",
+    "50cc Young Buck (6–8 yrs)",
+    "65cc Dirt Rebel (7–9 yrs)",
+    "65cc Outlaw (10–12 yrs)",
+    "85cc Havoc (9–13 yrs)",
+    "110cc Renegade (13 & Under)",
+    "TEEN Next Gen (13–17 yrs)",
+    "ADULT Hellraiser (18 & Over)",
     '12" eBike (3–5 yrs)',
     '16" eBike (6–9 yrs)',
     '18"–20" eBike (9–12 yrs)',
@@ -408,13 +408,31 @@ CLASS_ORDER = [
 ]
 ALLOWED_CLASSES = set(CLASS_ORDER)
 
+# The classes were renamed for January 2027; registrations stored under the old
+# names are moved to the new ones at startup (rename_classes), so the roster,
+# the lists and the exports keep them in their class.
+RENAMED_CLASSES = {
+    "50cc Junior (6–8 yrs)": "50cc Young Buck (6–8 yrs)",
+    "65cc Class A (7–9 yrs)": "65cc Dirt Rebel (7–9 yrs)",
+    "65cc Class B (10–12 yrs)": "65cc Outlaw (10–12 yrs)",
+    "85cc Open (9–13 yrs)": "85cc Havoc (9–13 yrs)",
+    "110cc Open (13 & Under)": "110cc Renegade (13 & Under)",
+    "TEEN Teen Class (13–17 yrs)": "TEEN Next Gen (13–17 yrs)",
+    "ADULT Adult Class (18 & Over)": "ADULT Hellraiser (18 & Over)",
+}
+
+# Charged once on every rider registration at checkout, whatever the classes.
+# Keep in step with REGISTRATION_FEES in frontend/src/data/rodeo.js.
+REGISTRATION_FEES = [("Office fee", 5.0), ("Medical standby fee", 10.0)]
+
 
 def entry_price(class_name: str) -> float:
     return WRANGLER_PRICE if class_name == WRANGLER_CLASS else ENTRY_PRICE
 
 
 def entries_total(classes: List[str]) -> float:
-    return sum(entry_price(c) for c in classes)
+    """What a registration pays: its entries plus the checkout fees."""
+    return sum(entry_price(c) for c in classes) + sum(price for _, price in REGISTRATION_FEES)
 
 
 def age_on_cutoff(birth_date: date) -> int:
@@ -1144,6 +1162,7 @@ async def create_registration(
         {
             "payment_method": "paypal",
             "entries": entries,
+            "fees": [{"name": n, "price": p} for n, p in REGISTRATION_FEES],
             "total": total,
             "status": AWAITING_PAYMENT,
             "payment_status": "pending",
@@ -1196,7 +1215,9 @@ async def checkout_summary(
         "classes": doc.get("classes", []),
         "lines": [
             {"name": c, "price": entry_price(c)} for c in doc.get("classes", [])
-        ],
+        ]
+        # Registrations from before the fees were added paid without them.
+        + ([{"name": n, "price": p} for n, p in REGISTRATION_FEES] if doc.get("fees") else []),
         "teammate_name": doc.get("teammate_name") or None,
         "entries": doc.get("entries"),
     }
@@ -1895,6 +1916,18 @@ async def seed_admin():
         logger.info("Updated admin password for %s", admin_email)
 
 
+async def rename_classes():
+    """Moves registrations stored under a class's old name to its new one."""
+    for old, new in RENAMED_CLASSES.items():
+        result = await db.registrations.update_many(
+            {"classes": old},
+            {"$set": {"classes.$[c]": new}},
+            array_filters=[{"c": old}],
+        )
+        if result.modified_count:
+            logger.info("Renamed class %r to %r on %d registrations", old, new, result.modified_count)
+
+
 @app.on_event("startup")
 async def on_startup():
     validate_configuration()
@@ -1908,6 +1941,7 @@ async def on_startup():
     await db.sponsor_inquiries.create_index("expires_at", expireAfterSeconds=0)
     await db.contacts.create_index("created_at")
     await db.sponsor_inquiries.create_index("created_at")
+    await rename_classes()
     await seed_admin()
 
 

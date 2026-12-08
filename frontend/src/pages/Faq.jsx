@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronDown, ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/motion";
 import Kicker from "@/components/Kicker";
-import { EBIKE_CLASSES, EVENT, MOTO_CLASSES, SPONSOR_TIERS, WRANGLER } from "@/data/rodeo";
+import { EBIKE_CLASSES, EVENT, MOTO_CLASSES, REGISTRATION_FEES, SPONSOR_TIERS, WRANGLER } from "@/data/rodeo";
 
 const FAQS = [
   {
@@ -16,7 +16,7 @@ const FAQS = [
   },
   {
     q: "How much does it cost to enter?",
-    a: `$${EVENT.price} per class, moto or eBike, covers all three events (Barrels, Pole Whipping, Single Stake). ${WRANGLER.name} is $${WRANGLER.price} per team of two. Pole Whipping is also available as a standalone $50 entry with a cash payout for 1st place.`,
+    a: `$${EVENT.price} per class, moto or eBike, covers all three events (Barrels, Pole Whipping, Single Stake). ${WRANGLER.name} is $${WRANGLER.price} per team of two. Every registration also pays ${REGISTRATION_FEES.map((f) => `a $${f.price} ${f.label.toLowerCase()}`).join(" and ")} at checkout.`,
   },
   {
     q: "What classes can my rider enter?",
@@ -24,7 +24,7 @@ const FAQS = [
   },
   {
     q: `What is ${WRANGLER.name}?`,
-    a: `A team event for adults: ${WRANGLER.teamSize} participants per entry, $${WRANGLER.price} per entry, and both teammates must be 18 or older. There's a cash prize for the winning team. Add it on the Register page and enter your teammate's name there.`,
+    a: `The grand finale! ${WRANGLER.name} is an adult-only (18+) team competition featuring two riders on dirt bikes working together to gather and herd three calves through an arena course. Teams must maneuver the calves around a designated barrel and race them back into the catch pen in the fastest time. Fastest team wins! Entry is $${WRANGLER.price} per team of ${WRANGLER.teamSize}: add it on the Register page and enter your teammate's name there.`,
   },
   {
     q: "What bikes and gear are required?",
@@ -36,7 +36,7 @@ const FAQS = [
   },
   {
     q: "How is the event scored?",
-    a: "Each of the three events is timed, and a rider's times are combined into one cumulative score. The top 3 in each class place 1st through 3rd, and the 1st place rider in each class wins a custom championship buckle. Knocking over a barrel or cone adds 5 seconds; going off course adds 10 seconds.",
+    a: "Each of the three events is timed, and a rider's times are combined into one cumulative score. The top 3 in each youth class place 1st through 3rd, and the 1st place rider in each class wins a custom championship buckle. Knocking over a barrel or cone adds 5 seconds; going off course adds 10 seconds.",
   },
   {
     q: "How do I register?",

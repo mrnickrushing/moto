@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ArrowLeft, CalendarDays, Check, Clock, Lock, MapPin, Mail, RotateCcw } from "lucide-react";
 import api, { formatApiErrorDetail } from "@/lib/api";
 import BrandLockup, { Bolt } from "@/components/BrandLockup";
-import { EVENT, WRANGLER } from "@/data/rodeo";
+import { EVENT, REGISTRATION_FEES, WRANGLER } from "@/data/rodeo";
 import { paymentLabel } from "@/lib/roster";
 
 const SDK_ID = "paypal-sdk";
@@ -78,6 +78,7 @@ function Ticket({ reg, paid }) {
   // Each entry with the price the server charges for it.
   const lines = reg.lines || (reg.classes || []).map((name) => ({ name, price: EVENT.price }));
   const isTeam = (name) => name.startsWith(WRANGLER.name);
+  const isFee = (name) => REGISTRATION_FEES.some((f) => f.label === name);
   return (
     <div className="relative" data-testid="pay-ticket">
       <div className="relative bg-black border-2 border-brand-yellow poster-shadow-pink">
@@ -105,18 +106,22 @@ function Ticket({ reg, paid }) {
           <ul className="mt-6 border-t-2 border-dashed border-ink-800">
             {lines.map(({ name: c, price }) => (
               <li key={c} className="flex items-center justify-between gap-4 py-3 border-b border-ink-800">
-                <span>
-                  <span className="font-anton uppercase text-lg leading-none">{firstClass(c)}</span>
-                  <span className="block font-mono text-[11px] text-zinc-500 mt-1">
-                    Ages {ages(c)}
-                    {isTeam(c) && reg.teammate_name ? ` · with ${reg.teammate_name}` : ""}
+                {isFee(c) ? (
+                  <span className="font-mono uppercase text-xs tracking-widest text-zinc-400">{c}</span>
+                ) : (
+                  <span>
+                    <span className="font-anton uppercase text-lg leading-none">{firstClass(c)}</span>
+                    <span className="block font-mono text-[11px] text-zinc-500 mt-1">
+                      Ages {ages(c)}
+                      {isTeam(c) && reg.teammate_name ? ` · with ${reg.teammate_name}` : ""}
+                    </span>
                   </span>
-                </span>
+                )}
                 <span className="font-mono text-brand-yellow">${Number(price).toLocaleString("en-US")}</span>
               </li>
             ))}
           </ul>
-          {lines.some(({ name }) => !isTeam(name)) && (
+          {lines.some(({ name }) => !isTeam(name) && !isFee(name)) && (
             <p className="font-mono text-[11px] text-zinc-500 mt-3">
               Each class: Barrels · Pole Whipping · Single Stake
             </p>
