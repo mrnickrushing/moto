@@ -103,8 +103,8 @@ class TestRegistrations:
     def test_create_registration_multi_class(self, s):
         payload = _reg_payload(classes=[
             "50cc Pee-Wee (4–6 yrs)",
-            "65cc Class B (10–12 yrs)",
-            "TEEN Teen Class (13–17 yrs)",
+            "65cc Outlaw (10–12 yrs)",
+            "TEEN Next Gen (13–17 yrs)",
         ])
         r = s.post(f"{API}/registrations", json=payload, timeout=15)
         assert r.status_code == 200

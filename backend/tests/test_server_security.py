@@ -16,6 +16,7 @@ os.environ.setdefault("FRONTEND_URL", "http://localhost:3000")
 
 import agreements  # noqa: E402
 from server import (  # noqa: E402
+    REGISTRATION_FEES,
     WRANGLER_CLASS,
     RegistrationCreate,
     SponsorInquiryCreate,
@@ -25,6 +26,8 @@ from server import (  # noqa: E402
     validate_configuration,
 )
 
+# Every registration pays these once at checkout, on top of its entries.
+FEES = sum(price for _, price in REGISTRATION_FEES)
 
 DRAWN = {"method": "drawn", "path": "M10 90L40 60L80 120L120 50L160 110L200 70"}
 
@@ -61,7 +64,7 @@ def valid_registration():
         "date_of_birth": "2010-05-01",
         "age": 16,
         "tshirt_size": "Adult M",
-        "classes": ["TEEN Teen Class (13–17 yrs)"],
+        "classes": ["TEEN Next Gen (13–17 yrs)"],
         "parent_guardian": "Test Parent",
         "email": "rider@example.com",
         "phone": "555-111-2222",
@@ -112,9 +115,9 @@ class ServerSecurityTest(unittest.TestCase):
 
     def test_ranch_wrangler_is_two_adults_and_priced_on_its_own(self):
         team = RegistrationCreate(**adult_team())
-        self.assertEqual(entries_total(team.classes), 50)
-        both = ["ADULT Adult Class (18 & Over)", WRANGLER_CLASS, '12" eBike (3–5 yrs)']
-        self.assertEqual(entries_total(both), 250)
+        self.assertEqual(entries_total(team.classes), 50 + FEES)
+        both = ["ADULT Hellraiser (18 & Over)", WRANGLER_CLASS, '12" eBike (3–5 yrs)']
+        self.assertEqual(entries_total(both), 250 + FEES)
         for bad in (
             adult_team(teammate_name=""),
             adult_team(teammate_date_of_birth=None),

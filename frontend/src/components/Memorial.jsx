@@ -42,7 +42,7 @@ export default function Memorial() {
             </p>
 
             <p className="text-zinc-300 text-lg mt-7 max-w-xl leading-relaxed">
-              This year's {EVENT.name} rides in honor of {m.name}. {m.lines.join(" ")}
+              {EVENT.name} rides in honor of {m.name}. {m.lines.join(" ")}
             </p>
 
             <p className="font-brush text-brand-yellow text-3xl sm:text-4xl -rotate-2 mt-9 max-w-md leading-tight">

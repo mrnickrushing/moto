@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
 import {
@@ -10,7 +10,6 @@ import {
   MapPin,
   ShieldCheck,
   Trophy,
-  ZoomIn,
   Zap,
 } from "lucide-react";
 import { Reveal } from "@/components/motion";
@@ -19,11 +18,9 @@ import Countdown from "@/components/Countdown";
 import SectionMarquee from "@/components/SectionMarquee";
 import Memorial from "@/components/Memorial";
 import SponsorLogo from "@/components/SponsorLogo";
-import FlyerLightbox from "@/components/FlyerLightbox";
-import HypeReel from "@/components/HypeReel";
 import RecapFilm from "@/components/RecapFilm";
 import NotifyNextYear from "@/components/NotifyNextYear";
-import { CLASSES, EVENT, EVENTS, IMAGES, SPONSORS, FLYERS, accentClass } from "@/data/rodeo";
+import { CLASSES, EVENT, EVENTS, IMAGES, SPONSORS, accentClass } from "@/data/rodeo";
 
 const RACE_FACTS = [
   { value: "3", label: "Events", icon: Flag },
@@ -52,7 +49,7 @@ const CHAPTERS = [
   {
     num: "03",
     title: "Champions Take More",
-    body: "First place in 18 & Over earns a cash prize, and Ranch Wrangler Racing pays its winning team. The 110cc champion takes home a custom buckle sponsored by Gold's Bakery.",
+    body: "First place for each class takes home a custom championship buckle. 18 & over classes are racing for a chance to take home some cash.",
   },
 ];
 
@@ -61,7 +58,6 @@ export default function Home() {
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
   const imageY = useTransform(scrollYProgress, [0, 1], ["0%", "16%"]);
   const imageScale = useTransform(scrollYProgress, [0, 1], [1.02, 1.12]);
-  const [flyerIndex, setFlyerIndex] = useState(null);
 
   return (
     <div data-testid="home-page" className="bg-ink-950 overflow-hidden">
@@ -80,7 +76,7 @@ export default function Home() {
         <div className="poster-grid absolute inset-0 opacity-40" />
 
         <div className="relative z-10 max-w-[1500px] mx-auto w-full px-5 sm:px-8 py-20 lg:py-24">
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_280px] gap-10 items-center">
+          <div className="grid gap-10 items-center">
             <div className="relative max-w-5xl">
               <motion.div
                 initial={{ opacity: 0, x: -24 }}
@@ -155,18 +151,6 @@ export default function Home() {
               </motion.div>
             </div>
 
-            <motion.aside
-              initial={{ opacity: 0, rotate: 12, scale: 0.75 }}
-              animate={{ opacity: 1, rotate: 5, scale: 1 }}
-              transition={{ delay: 0.65, type: "spring", stiffness: 130 }}
-              className="relative mx-auto lg:mx-0"
-            >
-              <div className="price-burst w-52 h-52 lg:w-64 lg:h-64 bg-brand-yellow text-black flex flex-col items-center justify-center text-center poster-shadow-pink">
-                <span className="font-display text-7xl lg:text-8xl leading-none">${EVENT.price}</span>
-                <span className="font-condensed font-extrabold uppercase tracking-[0.12em] text-xl">Per Class</span>
-              </div>
-              <p className="font-brush text-brand-orange text-3xl -rotate-6 text-center mt-4">3 events per entry</p>
-            </motion.aside>
           </div>
         </div>
       </section>
@@ -247,7 +231,6 @@ export default function Home() {
               <Reveal key={chapter.num} delay={i * 0.08}>
                 <article className={`relative h-full border-2 p-8 sm:p-10 bg-ink-900 clip-corner ${i === 1 ? "lg:translate-y-10 border-brand-cyan" : i === 2 ? "border-brand-pink" : "border-brand-yellow"}`}>
                   <span className="font-display text-8xl leading-none text-outline absolute right-5 top-3 opacity-60">{chapter.num}</span>
-                  <p className={`font-condensed font-extrabold uppercase tracking-[0.18em] text-sm ${i === 0 ? "text-brand-yellow" : i === 1 ? "text-brand-cyan" : "text-brand-pink"}`}>Heat {chapter.num}</p>
                   <h3 className="font-display uppercase text-4xl sm:text-5xl leading-[0.9] mt-16 max-w-xs">{chapter.title}</h3>
                   <p className="text-zinc-400 text-lg leading-relaxed mt-6">{chapter.body}</p>
                 </article>
@@ -266,7 +249,7 @@ export default function Home() {
               <h2 className="font-display uppercase text-7xl sm:text-9xl leading-[0.82]">The <span className="text-brand-cyan">Mayhem</span></h2>
             </div>
             <p className="max-w-md text-zinc-300 text-lg leading-relaxed border-l-4 border-brand-pink pl-5">
-              Three timed tests of throttle control, nerve, and precision. Ride all three. Leave nothing in the dirt.
+              Three timed tests of throttle control and precision. Ride all three. Leave nothing in the dirt.
             </p>
           </Reveal>
 
@@ -293,10 +276,9 @@ export default function Home() {
           <Reveal>
             <div className="relative bg-brand-cream text-black p-10 sm:p-16 ink-edge -rotate-1 poster-shadow-pink">
               <Trophy className="text-brand-pink mb-6" size={52} strokeWidth={2.5} />
-              <p className="font-condensed font-extrabold uppercase tracking-[0.2em] text-brand-pink">First place takes cash</p>
               <h2 className="font-display uppercase text-7xl sm:text-9xl leading-[0.8] mt-4">Ride for<br />the buckle.</h2>
               <p className="font-condensed font-semibold text-xl sm:text-2xl mt-8 max-w-2xl leading-snug">
-                The 110cc 12 &amp; Under champion earns a custom championship buckle, backed by Gold's Bakery.
+                Custom buckle awarded to the champion of each class.
               </p>
             </div>
           </Reveal>
@@ -305,7 +287,7 @@ export default function Home() {
               { icon: ShieldCheck, title: "Gear Check", text: "Helmet and proper riding gear are required before entering the arena." },
               { icon: Clock3, title: "Safety Meeting", text: "All riders attend the mandatory 10:00 AM race-day briefing." },
               { icon: Flag, title: "Three Events", text: "Barrels, Pole Whipping, and Single Stake come with every entry." },
-              { icon: Trophy, title: "Cash & Buckles", text: "Cash payouts for the 110cc Open and Adult classes, plus a championship buckle." },
+              { icon: Trophy, title: "Buckles", text: "Custom buckle awarded to the champion of each class." },
             ].map((item, i) => (
               <Reveal key={item.title} delay={i * 0.06}>
                 <div className="h-full border-2 border-ink-800 p-7 bg-ink-900 hover:border-brand-cyan transition-colors clip-corner">
@@ -319,53 +301,22 @@ export default function Home() {
         </div>
       </section>
 
-      <HypeReel />
-
-      {/* FLYER WALL */}
-      <section className="py-24 bg-ink-900 border-y-2 border-ink-800 poster-grid">
-        <div className="max-w-[1500px] mx-auto px-5 sm:px-8">
-          <Reveal className="mb-12 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
-            <div>
-              <Kicker color="pink">Straight off the wall</Kicker>
-              <h2 className="font-display uppercase text-6xl sm:text-8xl leading-none">The Poster Drop</h2>
-            </div>
-            <p className="font-brush text-brand-yellow text-3xl -rotate-2">Save it. Share it. Show up.</p>
-          </Reveal>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 sm:gap-6">
-            {FLYERS.map((flyer, i) => (
-              <Reveal key={flyer} delay={i * 0.05}>
-                <button
-                  type="button"
-                  onClick={() => setFlyerIndex(i)}
-                  aria-label={`View MOTO Mayhem event flyer ${i + 1} full size`}
-                  className={`relative block w-full text-left border-4 overflow-hidden group aspect-[3/4] bg-black poster-shadow-${i % 2 ? "cyan" : "pink"} ${i % 2 ? "rotate-2 border-brand-cyan" : "-rotate-2 border-brand-pink"}`}
-                >
-                  <img src={flyer} alt={`MOTO Mayhem event flyer ${i + 1}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/55 transition-colors">
-                    <span className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity font-condensed font-extrabold uppercase tracking-[0.14em] text-white text-xs sm:text-sm">
-                      <ZoomIn size={18} className="text-brand-yellow" /> View Full Size
-                    </span>
-                  </span>
-                </button>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* SPONSORS */}
       <section className="py-24 bg-black">
         <div className="max-w-[1500px] mx-auto px-5 sm:px-8">
           <Reveal className="flex flex-col sm:flex-row justify-between sm:items-end gap-7 mb-12">
-            <h2 className="font-display uppercase text-6xl sm:text-8xl leading-[0.84]">
-              Backed by<br /><span className="text-brand-yellow">the community.</span>
-            </h2>
+            <div>
+              <Kicker color="pink">Summer 2026 sponsors</Kicker>
+              <h2 className="font-display uppercase text-6xl sm:text-8xl leading-[0.84]">
+                Backed by<br /><span className="text-brand-yellow">the community.</span>
+              </h2>
+            </div>
             <Link to="/sponsors" className="font-condensed font-extrabold uppercase text-base tracking-[0.16em] text-brand-cyan hover:text-brand-yellow transition-colors flex items-center gap-2">
               Meet every sponsor <ArrowRight size={19} />
             </Link>
           </Reveal>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-px bg-ink-800 border-2 border-ink-800">
-            {SPONSORS.slice(0, 6).map((s, i) => (
+            {SPONSORS.filter((s) => s.season === "Summer 2026").slice(0, 6).map((s, i) => (
               <Reveal key={s.name} delay={i * 0.05}>
                 <div className="bg-ink-900 p-7 sm:p-10 h-full hover:bg-brand-cream hover:text-black transition-colors group flex flex-col">
                   <SponsorLogo sponsor={s} className="h-10 sm:h-14 w-auto max-w-[70%] object-contain object-left mb-4" />
@@ -405,12 +356,6 @@ export default function Home() {
 
       <NotifyNextYear />
 
-      <FlyerLightbox
-        flyers={FLYERS}
-        index={flyerIndex}
-        onClose={() => setFlyerIndex(null)}
-        onChange={setFlyerIndex}
-      />
     </div>
   );
 }

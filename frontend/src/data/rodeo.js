@@ -28,13 +28,13 @@ export const EVENTS = [
   {
     num: "01",
     name: "Barrels",
-    desc: "Weave the drums, hold your line, and pin it on the straight. Precision at speed.",
+    desc: "Weave the drums, hold your line, and pin it on the straight. Precision and speed.",
     accent: "yellow",
   },
   {
     num: "02",
     name: "Pole Whipping",
-    desc: "Cut it tight around the poles. Every tenth counts. Loose brings the whip.",
+    desc: "Cut it tight around the poles. Every tenth of a second counts.",
     accent: "pink",
   },
   {
@@ -51,13 +51,13 @@ export const EVENTS = [
 // (CLASS_ORDER in backend/server.py), so change both together.
 export const CLASSES = [
   { id: "50cc-peewee", group: "moto", cc: "50cc", label: "Pee-Wee", age: "3–5 yrs", min: 3, max: 5, note: "Parent must be present in arena", accent: "yellow" },
-  { id: "50cc-68", group: "moto", cc: "50cc", label: "Junior", age: "6–8 yrs", min: 6, max: 8, note: "", accent: "yellow" },
-  { id: "65cc-79", group: "moto", cc: "65cc", label: "Class A", age: "7–9 yrs", min: 7, max: 9, note: "", accent: "cyan" },
-  { id: "65cc-1012", group: "moto", cc: "65cc", label: "Class B", age: "10–12 yrs", min: 10, max: 12, note: "", accent: "cyan" },
-  { id: "85cc-913", group: "moto", cc: "85cc", label: "Open", age: "9–13 yrs", min: 9, max: 13, note: "", accent: "pink" },
-  { id: "110cc-open", group: "moto", cc: "110cc", label: "Open", age: "13 & Under", min: 0, max: 13, note: "", accent: "yellow" },
-  { id: "teen", group: "moto", cc: "TEEN", label: "Teen Class", age: "13–17 yrs", min: 13, max: 17, note: "Open cc", accent: "cyan" },
-  { id: "adult", group: "moto", cc: "ADULT", label: "Adult Class", age: "18 & Over", min: 18, max: 200, note: "Open cc · 1st place cash prize", accent: "pink" },
+  { id: "50cc-68", group: "moto", cc: "50cc", label: "Young Buck", age: "6–8 yrs", min: 6, max: 8, note: "", accent: "yellow" },
+  { id: "65cc-79", group: "moto", cc: "65cc", label: "Dirt Rebel", age: "7–9 yrs", min: 7, max: 9, note: "", accent: "cyan" },
+  { id: "65cc-1012", group: "moto", cc: "65cc", label: "Outlaw", age: "10–12 yrs", min: 10, max: 12, note: "", accent: "cyan" },
+  { id: "85cc-913", group: "moto", cc: "85cc", label: "Havoc", age: "9–13 yrs", min: 9, max: 13, note: "", accent: "pink" },
+  { id: "110cc-open", group: "moto", cc: "110cc", label: "Renegade", age: "13 & Under", min: 0, max: 13, note: "", accent: "yellow" },
+  { id: "teen", group: "moto", cc: "TEEN", label: "Next Gen", age: "13–17 yrs", min: 13, max: 17, note: "Open cc", accent: "cyan" },
+  { id: "adult", group: "moto", cc: "ADULT", label: "Hellraiser", age: "18 & Over", min: 18, max: 200, note: "Open cc · 1st place cash prize", accent: "pink" },
   { id: "ebike-12", group: "ebike", cc: '12"', label: "eBike", age: "3–5 yrs", min: 3, max: 5, note: "", accent: "cyan" },
   { id: "ebike-16", group: "ebike", cc: '16"', label: "eBike", age: "6–9 yrs", min: 6, max: 9, note: "", accent: "pink" },
   { id: "ebike-1820", group: "ebike", cc: '18"–20"', label: "eBike", age: "9–12 yrs", min: 9, max: 12, note: "", accent: "yellow" },
@@ -87,10 +87,18 @@ export const WRANGLER = {
 export const ENTRIES = [...CLASSES, WRANGLER];
 export const entryPrice = (c) => c.price ?? EVENT.price;
 
+// Added once to every rider registration at checkout, whatever the classes.
+// The server charges the same (REGISTRATION_FEES in backend/server.py).
+export const REGISTRATION_FEES = [
+  { id: "office", label: "Office fee", price: 5 },
+  { id: "medical", label: "Medical standby fee", price: 10 },
+];
+export const feesTotal = REGISTRATION_FEES.reduce((sum, f) => sum + f.price, 0);
+
 // Sponsor levels. The server sets the real prices (SPONSOR_PRICES in
 // backend/server.py); `id` is what a sponsorship is stored under.
 export const SPONSOR_TIERS = [
-  { id: "Mayhem Unleashed", slug: "mayhem-unleashed", price: 500, accent: "yellow", perks: ["Custom banner", "Hat", "Sweatshirt"] },
+  { id: "Mayhem Unleashed", slug: "mayhem-unleashed", price: 500, accent: "yellow", perks: ["Custom banner", "Hat", "Shirt"] },
   { id: "Full Throttle", slug: "full-throttle", price: 250, accent: "cyan", perks: ["Custom banner", "Hat"] },
   { id: "Revved Up", slug: "revved-up", price: 150, accent: "pink", perks: ["Custom banner"] },
 ];
@@ -102,10 +110,14 @@ export const SPONSOR_PERKS = ["Social media shoutout", "Website advertisement", 
 // To add a sponsor logo: drop the image in `frontend/public/images/sponsors/`
 // and set that sponsor's `logo` to e.g. "/images/sponsors/golds-bakery.png".
 // Leave `logo` empty to keep the current text-only card.
+// `season` is the event a sponsor backed: SPONSOR_SEASON is this one, and any
+// other season is listed under its own heading as past sponsors.
+export const SPONSOR_SEASON = "January 2027";
 export const SPONSORS = [
   {
     id: "golds-bakery",
     name: "Gold's Bakery",
+    season: "Summer 2026",
     tier: "Champion Buckle Sponsor",
     accent: "yellow",
     note: "110cc 12 & Under Champion Buckle",
@@ -120,6 +132,7 @@ export const SPONSORS = [
   {
     id: "solomon-livestock",
     name: "Solomon Livestock",
+    season: "Summer 2026",
     tier: "Champion Buckle Sponsor",
     accent: "cyan",
     note: "50cc Ages 7–8 Championship Buckle",
@@ -134,6 +147,7 @@ export const SPONSORS = [
   {
     id: "milovina-construction",
     name: "Milovina Construction",
+    season: "Summer 2026",
     tier: "Champion Buckle Sponsor",
     accent: "pink",
     note: "65cc Ages 7–9 Champion Buckle",
@@ -148,6 +162,7 @@ export const SPONSORS = [
   {
     id: "death-rattle-taxidermy",
     name: "Death Rattle Taxidermy",
+    season: "Summer 2026",
     tier: "Champion Buckle Sponsor",
     accent: "cyan",
     note: "65cc Ages 10–12 Champion Buckle",
@@ -162,6 +177,7 @@ export const SPONSORS = [
   {
     id: "gold-and-sons-trucking",
     name: "Gold & Sons Trucking & Ready Mix",
+    season: "Summer 2026",
     tier: "Champion Buckle Sponsor",
     accent: "yellow",
     note: "85cc Ages 8–10 Champion Buckle",
@@ -176,6 +192,7 @@ export const SPONSORS = [
   {
     id: "tommys-garage",
     name: "Tommy's Garage",
+    season: "Summer 2026",
     tier: "Champion Buckle Sponsor",
     accent: "pink",
     note: "85cc Ages 11–12 Champion Buckle",
@@ -190,6 +207,7 @@ export const SPONSORS = [
   {
     id: "cheatham-equine-barrel-racing",
     name: "Cheatham Equine Barrel Racing Association",
+    season: "Summer 2026",
     tier: "Champion Buckle Sponsor",
     accent: "cyan",
     note: "50cc Ages 4–6 Championship Buckle",
@@ -204,6 +222,7 @@ export const SPONSORS = [
   {
     id: "halls-electric",
     name: "Hall's Electric",
+    season: "Summer 2026",
     tier: "Event Sponsor",
     accent: "yellow",
     note: "",
@@ -218,6 +237,7 @@ export const SPONSORS = [
   {
     id: "n6-llc-general-engineering",
     name: "N6 LLC General Engineering",
+    season: "Summer 2026",
     tier: "Event Sponsor",
     accent: "pink",
     note: "",
@@ -232,6 +252,7 @@ export const SPONSORS = [
   {
     id: "don-luis",
     name: "Don Luis Mexican Restaurant",
+    season: "Summer 2026",
     tier: "Event Sponsor",
     accent: "cyan",
     note: "",
@@ -246,6 +267,7 @@ export const SPONSORS = [
   {
     id: "rb-hauling",
     name: "RB Hauling",
+    season: "Summer 2026",
     tier: "Event Sponsor",
     accent: "yellow",
     note: "",
@@ -260,6 +282,7 @@ export const SPONSORS = [
   {
     id: "dunlop-family-furniture",
     name: "Dunlop Family Furniture & Mattress",
+    season: "Summer 2026",
     tier: "Event Sponsor",
     accent: "pink",
     note: "",
@@ -274,6 +297,11 @@ export const SPONSORS = [
 ];
 
 export const getSponsor = (id) => SPONSORS.find((s) => s.id === id);
+export const CURRENT_SPONSORS = SPONSORS.filter((s) => s.season === SPONSOR_SEASON);
+// Past sponsors by season, newest first in the order the list gives them.
+export const PAST_SPONSOR_SEASONS = [...new Set(SPONSORS.filter((s) => s.season !== SPONSOR_SEASON).map((s) => s.season))].map(
+  (season) => ({ season, sponsors: SPONSORS.filter((s) => s.season === season) })
+);
 
 export const IMAGES = {
   hero: "https://images.unsplash.com/photo-1637431155699-8b379d496434?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwzfHxtb3RvY3Jvc3MlMjByYWNlJTIwZGlydCUyMGp1bXB8ZW58MHx8fHwxNzg0NTY3MjY4fDA&ixlib=rb-4.1.0&q=85",

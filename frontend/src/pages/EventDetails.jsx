@@ -32,6 +32,7 @@ export default function EventDetails() {
   const info = [
     { icon: MapPin, label: "Location", value: `${EVENT.location}, ${EVENT.city}` },
     { icon: Calendar, label: "Date", value: EVENT.date },
+    { icon: Clock, label: "Check-In Time", value: "9:00 AM" },
     { icon: Clock, label: "Ride Time", value: "12:00 PM" },
   ];
   // The same rules riders initial and sign at registration, plus how to get in.
@@ -51,7 +52,7 @@ export default function EventDetails() {
       />
 
       <section className="py-20 bg-ink-900 border-b-2 border-ink-800">
-        <div className="max-w-[1400px] mx-auto px-5 sm:px-8 grid md:grid-cols-3 gap-px">
+        <div className="max-w-[1400px] mx-auto px-5 sm:px-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-px">
           {info.map((it, i) => (
             <Reveal key={i} delay={i * 0.08}>
               <div className="bg-black border-2 border-ink-800 p-8 h-full hover:border-brand-yellow transition-colors">

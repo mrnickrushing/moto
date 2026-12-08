@@ -7,7 +7,7 @@ import Kicker from "@/components/Kicker";
 import Agreements, { RULES, agreementsPayload, agreementsStatus, emptyAgreements } from "@/components/Agreements";
 import api, { formatApiErrorDetail } from "@/lib/api";
 import { classLabel } from "@/lib/roster";
-import { EBIKE_CLASSES, ENTRIES, EVENT, MOTO_CLASSES, WRANGLER, accentClass, entryPrice } from "@/data/rodeo";
+import { EBIKE_CLASSES, ENTRIES, EVENT, MOTO_CLASSES, REGISTRATION_FEES, WRANGLER, accentClass, entryPrice, feesTotal } from "@/data/rodeo";
 
 const empty = {
   rider_name: "",
@@ -77,7 +77,8 @@ export default function Register() {
   const navigate = useNavigate();
 
   const picked = ENTRIES.filter((c) => selected.includes(c.id));
-  const total = picked.reduce((sum, c) => sum + entryPrice(c), 0);
+  // The entries, plus the fees every registration pays once at checkout.
+  const total = picked.length ? picked.reduce((sum, c) => sum + entryPrice(c), 0) + feesTotal : 0;
   const team = selected.includes(WRANGLER.id);
   const age = /^\d{1,2}$/.test(form.age.trim()) ? Number(form.age) : null;
   const minor = age !== null && age < 18;
@@ -324,6 +325,13 @@ export default function Register() {
                     </div>
                   ))
                 )}
+                {picked.length > 0 &&
+                  REGISTRATION_FEES.map((f) => (
+                    <div key={f.id} className="flex justify-between gap-3 text-sm border-b border-ink-800 pb-2" data-testid={`fee-${f.id}`}>
+                      <span className="text-zinc-400">{f.label}</span>
+                      <span className="font-mono text-brand-yellow">${f.price}</span>
+                    </div>
+                  ))}
               </div>
               {outside.length > 0 && (
                 <div className="flex items-start gap-2 border-2 border-brand-pink/70 p-3 mb-6" data-testid="age-warning" role="status">
