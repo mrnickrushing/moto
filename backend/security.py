@@ -83,7 +83,7 @@ def build_csp(*, production: bool) -> str:
         "object-src 'none'",
         "frame-ancestors 'none'",
         "form-action 'self'",
-        # PayPal's checkout buttons (PayPal, Venmo, cards) load from PayPal and
+        # PayPal's checkout buttons (PayPal, Venmo) load from PayPal and
         # run in PayPal and Venmo frames.
         f"script-src 'self' {PAYPAL_SOURCES}",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",

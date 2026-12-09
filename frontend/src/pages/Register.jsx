@@ -291,15 +291,15 @@ export default function Register() {
               <h2 className="font-display uppercase text-3xl mb-6">5. Payment</h2>
               <div className="border-2 border-brand-yellow bg-brand-yellow/5 p-6" data-testid="pay-online">
                 <Lock className="text-brand-pink mb-3" size={28} />
-                <p className="font-anton uppercase text-xl leading-none">Pay online: Venmo, PayPal or card</p>
+                <p className="font-anton uppercase text-xl leading-none">Pay online: Venmo or PayPal</p>
                 <p className="font-mono text-sm text-zinc-400 mt-3 leading-relaxed">
                   Next you'll pay your{" "}
                   <span className="text-brand-yellow font-bold">{total ? `$${total} total` : "entry fees"}</span> securely through
-                  PayPal, with Venmo, PayPal or a debit/credit card. Your spot is registered the moment
+                  PayPal, with Venmo or PayPal. Your spot is registered the moment
                   the payment goes through, and we'll email your confirmation.
                 </p>
                 <div className="flex flex-wrap gap-2 mt-4">
-                  {["Venmo", "PayPal", "Card"].map((m) => (
+                  {["Venmo", "PayPal"].map((m) => (
                     <span key={m} className="font-mono uppercase text-[10px] tracking-widest border border-ink-800 bg-black px-2.5 py-1 text-zinc-300">{m}</span>
                   ))}
                 </div>
