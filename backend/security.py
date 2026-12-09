@@ -235,7 +235,9 @@ def _client_ip(request: Request) -> str:
     if os.environ.get("TRUST_PROXY_HEADERS", "false").lower() != "true":
         return direct
 
-    forwarded = request.headers.get("x-forwarded-for", "").split(",", 1)[0].strip()
+    # The proxy appends the address it saw to whatever the client sent, so only the
+    # right-most entry can be trusted (anything to its left can be forged).
+    forwarded = request.headers.get("x-forwarded-for", "").rsplit(",", 1)[-1].strip()
     try:
         return str(ipaddress.ip_address(forwarded))
     except ValueError:

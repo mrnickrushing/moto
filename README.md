@@ -17,10 +17,10 @@ M A Y H E M   R O D E O
 [![React](https://img.shields.io/badge/React_19-09090b?style=for-the-badge&logo=react&logoColor=06b6d4)](https://react.dev/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-09090b?style=for-the-badge&logo=fastapi&logoColor=eab308)](https://fastapi.tiangolo.com/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-09090b?style=for-the-badge&logo=mongodb&logoColor=ec4899)](https://www.mongodb.com/)
-[![Stripe](https://img.shields.io/badge/Stripe-09090b?style=for-the-badge&logo=stripe&logoColor=06b6d4)](https://stripe.com/)
+[![PayPal](https://img.shields.io/badge/PayPal-09090b?style=for-the-badge&logo=paypal&logoColor=06b6d4)](https://developer.paypal.com/)
 [![Docker](https://img.shields.io/badge/Docker-09090b?style=for-the-badge&logo=docker&logoColor=eab308)](https://www.docker.com/)
 
-**JULY 25, 2026** · **ED HUGHES MEMORIAL ARENA** · **IONE, CALIFORNIA**
+**JANUARY 30, 2027** · **ED HUGHES MEMORIAL ARENA** · **IONE, CALIFORNIA**
 
 </div>
 
@@ -39,11 +39,28 @@ The visual language comes straight from a race flyer taped to a garage wall: har
 - Multi-class rider registration with emergency-contact collection: moto classes, eBike classes and the Ranch Wrangler Racing team entry (two adults, its own price)
 - Liability waiver and event rules signed online at registration: a drawn or typed signature, initials on every rule, kept with the wording that was signed
 - Three sponsor levels (Mayhem Unleashed, Full Throttle, Revved Up) plus a custom amount, paid online
-- Venmo/cash reservation flow in the current registration UI
-- Stripe Checkout, payment-status polling, and signed webhook support in the API
+- Online payment through PayPal (Venmo, PayPal or card), priced by the server; a registration is held until paid
+- Confirmation emails to the rider and the organizer (Resend or SMTP), contact messages emailed and listed in the admin
 - Cookie-based admin authentication with protected routes
 - Organizer dashboard with registration totals, paid/pending counts, revenue, and rider management
 - Single-container production build where FastAPI serves both the API and compiled React app
+
+---
+
+## GOING LIVE: PRODUCTION SETTINGS
+
+Set these on the Railway service `moto-app` (production) before taking registrations:
+
+| Variable | What |
+| --- | --- |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` | The organizers' PayPal **Business** account → developer.paypal.com → Apps & Credentials → **Live** → the app's client id and secret. Money goes to that account. |
+| `PAYPAL_ENV` | `live`. Production refuses to start with PayPal set up and anything else (sandbox payments would count as paid). |
+| `MAIL_FROM` and `RESEND_API_KEY` | Email through Resend from a verified domain, e.g. `MOTO Mayhem Rodeo <rodeo@rushingtechnologies.com>`. |
+| or `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Email through SMTP instead (Yahoo: `smtp.mail.yahoo.com`, port 465, an app password). |
+
+Without PayPal, riders can still register: the registration is kept (unpaid) and shows in the admin, and the pay page says online payment opens soon. Without email, nothing is sent (riders get no confirmation, contact messages only appear under Messages in the admin, and admin invites and password resets can't be delivered). The server logs a warning at startup for each.
+
+Online registration closes at noon on race day (`REGISTRATION_CLOSES` in `backend/server.py`). Registrations carry the event they belong to (`EVENT_KEY`); the admin lists, stats, roster and Excel show this event's riders only.
 
 ---
 

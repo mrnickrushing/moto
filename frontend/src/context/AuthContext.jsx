@@ -39,7 +39,8 @@ export function AuthProvider({ children }) {
 
   const resetPassword = async (token, password) => {
     const { data } = await api.post(`/auth/reset-password/${token}`, { password });
-    setUser(data);
+    // With two-step sign-in on, a reset doesn't sign in: the code is still needed.
+    if (!data.mfa_required) setUser(data);
     return data;
   };
 

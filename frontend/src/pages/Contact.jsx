@@ -81,8 +81,8 @@ export default function Contact() {
                       <a
                         href={it.href}
                         {...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                        className="font-display uppercase text-2xl leading-none mt-1 block break-all hover:text-brand-yellow transition-colors"
-                      >{it.value}</a>
+                        className="font-display uppercase text-2xl leading-none mt-1 block break-words hover:text-brand-yellow transition-colors"
+                      >{it.value.includes("@") ? <>{it.value.split("@")[0]}<wbr />@{it.value.split("@")[1]}</> : it.value}</a>
                     ) : (
                       <p className="font-display uppercase text-2xl leading-none mt-1">{it.value}</p>
                     )}

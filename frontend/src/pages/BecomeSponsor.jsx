@@ -185,7 +185,7 @@ export default function BecomeSponsor() {
               <p className="font-mono text-sm text-zinc-300">
                 Next you'll pay securely through PayPal, with Venmo, PayPal or a debit/credit card. Once
                 it's paid you're on the board, and we'll follow up personally about your banner, logo and
-                shoutout, plus hat and sweatshirt sizes where your level includes them.
+                shoutout, plus hat and shirt sizes where your level includes them.
               </p>
             </div>
 

@@ -93,7 +93,7 @@ export default function Home() {
                 </span>
               </motion.div>
 
-              <div className="relative font-display uppercase leading-[0.72] hero-title -rotate-1">
+              <h1 className="relative font-display uppercase leading-[0.72] hero-title -rotate-1 font-normal">
                 <motion.span
                   initial={{ y: 70, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
@@ -122,11 +122,12 @@ export default function Home() {
                   initial={{ scale: 0.7, rotate: -12, opacity: 0 }}
                   animate={{ scale: 1, rotate: -8, opacity: 1 }}
                   transition={{ delay: 0.75, type: "spring", stiffness: 170 }}
+                  aria-hidden="true"
                   className="font-brush normal-case absolute right-[4%] top-[3%] sm:top-[1%] text-[9vw] sm:text-[6vw] lg:text-7xl text-brand-cyan drop-shadow-[3px_3px_0_#080a09]"
                 >
                   Ride!
                 </motion.span>
-              </div>
+              </h1>
 
               <motion.div
                 initial={{ opacity: 0, y: 20 }}

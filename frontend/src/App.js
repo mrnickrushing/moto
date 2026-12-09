@@ -40,6 +40,29 @@ function ScrollToTop() {
   return null;
 }
 
+// One title per page, so tabs, bookmarks and search results say which page it is.
+const PAGE_TITLES = {
+  "/event": "Event Details",
+  "/classes": "Classes",
+  "/sponsors": "Sponsors",
+  "/become-a-sponsor": "Become a Sponsor",
+  "/register": "Register",
+  "/contact": "Contact",
+  "/faq": "FAQ",
+  "/privacy": "Privacy Policy",
+  "/admin": "Admin",
+};
+const HOME_TITLE = "MOTO Mayhem Rodeo — January 30, 2027 · Ione, CA";
+
+function PageTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const key = Object.keys(PAGE_TITLES).find((k) => pathname === k || pathname.startsWith(k + "/"));
+    document.title = key ? `${PAGE_TITLES[key]} · MOTO Mayhem Rodeo` : HOME_TITLE;
+  }, [pathname]);
+  return null;
+}
+
 function PageviewTracker() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -73,6 +96,7 @@ function App() {
         <AuthProvider>
           <SmoothScroll />
           <ScrollToTop />
+          <PageTitle />
           <PageviewTracker />
           <AdminAppMeta />
           <Toaster theme="dark" position="top-right" richColors />

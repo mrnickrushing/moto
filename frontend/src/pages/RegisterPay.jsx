@@ -224,13 +224,19 @@ function PaymentPanel({ token, reg, clientId, onPaid }) {
           onApprove: async (data, actions) => {
             setProcessing(true);
             try {
-              const { data: result } = await api.post(`/payments/paypal/orders/${data.orderID}/capture`, { token });
+              // PayPal can take a while to answer: wait for it rather than invite a second payment.
+              const { data: result } = await api.post(`/payments/paypal/orders/${data.orderID}/capture`, { token }, { timeout: 75_000 });
               onPaid(result);
             } catch (err) {
               setProcessing(false);
               if (err.response?.status === 402) {
                 toast.error("That payment was declined. Pick another way to pay.");
                 return actions.restart();
+              }
+              if (!err.response) {
+                // The answer was lost on the way back: the payment may still have gone through.
+                toast.error("We couldn't hear back about your payment. Please don't pay again: refresh this page in a minute.", { duration: 15000 });
+                return undefined;
               }
               toast.error(formatApiErrorDetail(err.response?.data?.detail));
             }
@@ -267,7 +273,8 @@ function PaymentPanel({ token, reg, clientId, onPaid }) {
           <div className="border-2 border-dashed border-brand-pink/70 p-5" data-testid="pay-not-ready">
             <p className="font-anton uppercase text-xl leading-none">Online payment opens soon</p>
             <p className="text-sm text-zinc-400 mt-3">
-              {reg.kind === "sponsor" ? "Your sponsorship is" : "Your spot is"} held for 24 hours. Questions? Email{" "}
+              {reg.kind === "sponsor" ? "Your sponsorship is" : "Your spot is"} saved. Keep this page's link to pay once online payment
+              opens. Questions? Email{" "}
               <a className="text-brand-cyan underline" href={`mailto:${EVENT.email}`}>{EVENT.email}</a>.
             </p>
           </div>
