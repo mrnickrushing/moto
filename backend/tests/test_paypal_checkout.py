@@ -6,6 +6,7 @@ stubbed out. Needs MONGO_URL to reach a throwaway database; skipped otherwise.
 
 import os
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 os.environ.setdefault("MONGO_URL", "mongodb://127.0.0.1:27017")
@@ -16,6 +17,7 @@ os.environ.setdefault("ADMIN_PASSWORD", "unit-test-admin-password")
 os.environ.setdefault("FRONTEND_URL", "http://localhost:3000")
 os.environ.setdefault("ALLOWED_HOSTS", "testserver,localhost")
 
+import httpx  # noqa: E402
 from pymongo import MongoClient  # noqa: E402
 from pymongo.errors import PyMongoError  # noqa: E402
 
@@ -209,7 +211,11 @@ class CheckoutTest(unittest.TestCase):
         self.order(held["checkout_token"])
         r = self.capture(held["checkout_token"], captured(held["id"], "1.00"))
         self.assertEqual(r.status_code, 409)
-        self.assertNotIn("Wrong Amount", self.admin_names())
+        # Money may have moved: the hold is kept (unpaid) for the organizer to sort out.
+        self.assertIn("Wrong Amount", self.admin_names())
+        doc = self.db().registrations.find_one({"rider_name": "Wrong Amount"})
+        self.assertEqual((doc["status"], doc["payment_status"]), ("awaiting_payment", "pending"))
+        self.assertNotIn("capturing", doc)
 
     def test_declined_card_asks_for_another_method(self):
         held = self.start(body=rider(rider_name="Declined"))
@@ -223,6 +229,98 @@ class CheckoutTest(unittest.TestCase):
             )
         self.assertEqual(r.status_code, 402)
         self.assertNotIn("Declined", self.admin_names())
+
+    def db(self):
+        return MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
+
+    def test_second_capture_while_one_is_running_is_refused(self):
+        held = self.start(body=rider(rider_name="Two Tabs"))
+        self.order(held["checkout_token"], "ORDERAAA")
+        self.order(held["checkout_token"], "ORDERBBB")
+        # The first tab's capture is under way (claimed) when the second one arrives.
+        self.db().registrations.update_one(
+            {"rider_name": "Two Tabs"},
+            {"$set": {"capturing": "ORDERAAA", "capturing_at": datetime.now(timezone.utc).isoformat()}},
+        )
+        with patch.object(paypal, "capture_order", new=AsyncMock(return_value=captured(held["id"], "215.00"))) as cap:
+            r = self.client.post("/api/payments/paypal/orders/ORDERBBB/capture", json={"token": held["checkout_token"]})
+        self.assertEqual(r.status_code, 409)
+        cap.assert_not_called()
+
+    def test_lost_capture_answer_is_recovered_from_the_order(self):
+        held = self.start(body=rider(rider_name="Lost Answer"))
+        self.order(held["checkout_token"])
+        with patch.object(paypal, "capture_order", new=AsyncMock(side_effect=httpx.ReadTimeout("slow"))), \
+             patch.object(paypal, "get_order", new=AsyncMock(return_value=captured(held["id"], "215.00", "card"))):
+            r = self.client.post("/api/payments/paypal/orders/ORDER123/capture", json={"token": held["checkout_token"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["payment_status"], "paid")
+        self.assertIn("Lost Answer", self.admin_names())
+
+    def test_unknown_capture_outcome_keeps_the_hold(self):
+        held = self.start(body=rider(rider_name="Unknown Outcome"))
+        self.order(held["checkout_token"])
+        with patch.object(paypal, "capture_order", new=AsyncMock(side_effect=httpx.ConnectError("down"))), \
+             patch.object(paypal, "get_order", new=AsyncMock(side_effect=httpx.ConnectError("down"))):
+            r = self.client.post("/api/payments/paypal/orders/ORDER123/capture", json={"token": held["checkout_token"]})
+        self.assertEqual(r.status_code, 502)
+        self.assertIn("don't pay again", r.json()["detail"])
+        doc = self.db().registrations.find_one({"rider_name": "Unknown Outcome"})
+        self.assertNotIn("expires_at", doc)  # never deleted: the organizer can check PayPal
+        self.assertIn("Unknown Outcome", self.admin_names())
+
+    def test_failed_capture_that_charged_nothing_can_be_retried(self):
+        held = self.start(body=rider(rider_name="Retry Me"))
+        self.order(held["checkout_token"])
+        approved = {"status": "APPROVED", "purchase_units": [{"reference_id": held["id"], "amount": {"currency_code": "USD", "value": "215.00"}}]}
+        with patch.object(paypal, "capture_order", new=AsyncMock(side_effect=paypal.PayPalError("x", status=500))), \
+             patch.object(paypal, "get_order", new=AsyncMock(return_value=approved)):
+            r = self.client.post("/api/payments/paypal/orders/ORDER123/capture", json={"token": held["checkout_token"]})
+        self.assertEqual(r.status_code, 502)
+        doc = self.db().registrations.find_one({"rider_name": "Retry Me"})
+        self.assertIn("expires_at", doc)
+        self.assertNotIn("capturing", doc)
+        r = self.capture(held["checkout_token"], captured(held["id"], "215.00"))
+        self.assertEqual(r.json()["payment_status"], "paid")
+
+    def test_with_payment_off_the_registration_is_kept(self):
+        with patch.object(paypal, "configured", return_value=False):
+            self.start(body=rider(rider_name="No PayPal Yet"))
+        doc = self.db().registrations.find_one({"rider_name": "No PayPal Yet"})
+        self.assertNotIn("expires_at", doc)
+        self.assertEqual(doc["event"], self.server.EVENT_KEY)
+        self.assertIn("No PayPal Yet", self.admin_names())
+
+    def test_registration_closes_on_race_day(self):
+        with patch.object(self.server, "REGISTRATION_CLOSES", datetime(2000, 1, 1, tzinfo=timezone.utc)):
+            r = self.client.post("/api/registrations", json=rider(rider_name="Too Late"))
+        self.assertEqual(r.status_code, 403)
+
+    def test_earlier_events_are_left_out_of_this_roster(self):
+        self.db().registrations.insert_one({"rider_name": "Summer Rider", "classes": ["50cc Pee-Wee (3–5 yrs)"], "created_at": "2026-07-10T10:00:00+00:00", "payment_status": "paid"})
+        self.client.portal.call(self.server.tag_events)  # on the app's own event loop
+        doc = self.db().registrations.find_one({"rider_name": "Summer Rider"})
+        self.assertEqual(doc["event"], self.server.PAST_EVENT_KEY)
+        self.assertNotIn("Summer Rider", self.admin_names())
+
+    def test_password_reset_does_not_skip_two_step_sign_in(self):
+        raw, token_hash, expires = self.server.generate_reset_token()
+        self.db().users.insert_one({
+            "email": "twostep@example.com", "name": "Two Step", "role": "admin", "status": "active",
+            "password_hash": self.server.hash_password("an-old-long-password-1"), "totp_enabled": True,
+            "reset_token_hash": token_hash, "reset_expires_at": expires.isoformat(),
+        })
+        saved = dict(self.client.cookies)
+        self.client.cookies.clear()  # a signed-out browser
+        try:
+            r = self.client.post(f"/api/auth/reset-password/{raw}", json={"password": "a-brand-new-long-password"}, headers=ORIGIN)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertTrue(r.json().get("mfa_required"))
+            self.assertNotIn(self.server.COOKIE_NAME, r.cookies)
+            self.assertEqual(self.client.get("/api/auth/me", headers=ORIGIN).status_code, 401)
+        finally:
+            self.client.cookies.clear()
+            self.client.cookies.update(saved)
 
     def test_cannot_capture_an_order_from_elsewhere(self):
         held = self.start(body=rider(rider_name="Other Order"))

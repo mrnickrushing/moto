@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { KeyRound, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import api, { formatApiErrorDetail } from "@/lib/api";
+import { toast } from "sonner";
 
 const MIN_PW = 14;
 
@@ -59,7 +60,12 @@ export default function AdminResetPassword() {
     }
     setSubmitting(true);
     try {
-      await resetPassword(token, password);
+      const result = await resetPassword(token, password);
+      if (result.mfa_required) {
+        toast.success("Password changed. Sign in with it and your authenticator code.");
+        navigate("/admin/login", { replace: true });
+        return;
+      }
       navigate("/admin", { replace: true });
     } catch (err) {
       setError(formatApiErrorDetail(err.response?.data?.detail) || err.message);

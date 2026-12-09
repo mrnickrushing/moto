@@ -390,6 +390,24 @@ def sponsor_organizer_email(inq: dict) -> tuple[str, str]:
     return subject, layout("New paid sponsor.", _CYAN, "New Sponsor", body)
 
 
+def contact_organizer_email(msg: dict) -> tuple[str, str]:
+    body = f"""
+      <p style="margin:0 0 16px 0;">Someone sent a message through the website's contact form.
+      Reply to this email to answer them.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+        style="margin:8px 0 18px 0;border-top:2px solid {_BORDER};border-bottom:2px solid {_BORDER};">
+        {_rows([
+            ("Name", msg.get("name")),
+            ("Email", msg.get("email")),
+            ("Message", msg.get("message")),
+        ])}
+      </table>
+      {_button(site_url() + "/admin", "Open Admin Dashboard")}
+    """
+    subject = f"Website message from {_subject(msg.get('name', 'a visitor'))}"
+    return subject, layout("New message from the website.", _CYAN, "New Message", body)
+
+
 # ---- Admin invites ----------------------------------------------------------
 def admin_invite_email(
     name: str, accept_url: str, invited_by: str, expires_hours: int

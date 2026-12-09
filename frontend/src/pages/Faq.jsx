@@ -8,7 +8,7 @@ import { EBIKE_CLASSES, EVENT, MOTO_CLASSES, REGISTRATION_FEES, SPONSOR_TIERS, W
 const FAQS = [
   {
     q: "What is Moto Mayhem Rodeo?",
-    a: "The first-ever dirt bike rodeo at Ed Hughes Memorial Arena — three rodeo-style events (Barrel Racing, Pole Whipping, and Single Stake) that combine the excitement of motocross with the tradition of rodeo.",
+    a: "A dirt bike rodeo at Ed Hughes Memorial Arena — three rodeo-style events (Barrel Racing, Pole Whipping, and Single Stake) that combine the excitement of motocross with the tradition of rodeo.",
   },
   {
     q: "When and where is it?",

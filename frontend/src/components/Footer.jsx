@@ -46,7 +46,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-20 pt-8 border-t-2 border-ink-800 flex flex-col sm:flex-row justify-between gap-4 text-zinc-500 font-condensed font-bold text-xs uppercase tracking-[0.16em]">
-          <span>© 2026 MOTO Mayhem Rodeo</span>
+          <span>© {new Date().getFullYear()} MOTO Mayhem Rodeo</span>
           <div className="flex gap-6">
             <span>Ride Hard · Cause Mayhem · Have Fun</span>
             <Link to="/privacy" data-testid="privacy-link" className="hover:text-brand-cyan transition-colors">Privacy</Link>

@@ -33,6 +33,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import ReturnDocument
+import httpx
 from pymongo.errors import DuplicateKeyError
 from pydantic import (
     BaseModel,
@@ -324,7 +325,7 @@ def set_auth_cookie(response: Response, access: str):
     )
 
 
-async def get_current_admin(request: Request) -> dict:
+async def get_current_admin(request: Request, response: Response) -> dict:
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
@@ -346,6 +347,11 @@ async def get_current_admin(request: Request) -> dict:
         if not user or user.get("role") != "admin":
             raise HTTPException(status_code=401, detail="Not authorized")
         user["_id"] = str(user["_id"])
+        # Sliding session: an admin who is using the dashboard (check-in on race day)
+        # is not signed out mid-task; an idle one still is after ACCESS_TOKEN_MINUTES.
+        left = payload["exp"] - datetime.now(timezone.utc).timestamp()
+        if left < ACCESS_TOKEN_MINUTES * 60 / 2:
+            set_auth_cookie(response, create_access_token(user["_id"], user["email"]))
         for secret_field in (
             "password_hash",
             "totp_secret",
@@ -384,6 +390,14 @@ StrongPasswordText = Annotated[str, StringConstraints(min_length=14, max_length=
 # AMA rule: age on January 1 of the event year (January 30, 2027) sets the
 # classes. Keep in step with EVENT.ageCutoff in frontend/src/data/rodeo.js.
 AGE_CUTOFF = date(2027, 1, 1)
+# The event every new registration belongs to; the admin lists, stats and roster show
+# only its riders (earlier events' registrations are kept, tagged with their own).
+EVENT_KEY = "2027-01-30"
+PAST_EVENT_KEY = "2026-07-25"  # the Summer 2026 rodeo, for registrations made before this one
+# Online registration closes when riding starts on race day (noon, Pacific).
+REGISTRATION_CLOSES = datetime(2027, 1, 30, 20, 0, tzinfo=timezone.utc)
+# The sponsors' season shown on the site (SPONSOR_SEASON in frontend/src/data/rodeo.js).
+SPONSOR_SEASON = "January 2027"
 
 # In the order the site lists them; the roster follows it.
 # The team event: two people per entry, both adults, at its own price.
@@ -691,12 +705,14 @@ invite_limiter = RateLimiter(RateLimit(20, 300), RateLimit(60, 3600))
 forgot_password_limiter = RateLimiter(RateLimit(5, 300), RateLimit(15, 3600))
 reset_password_limiter = RateLimiter(RateLimit(20, 300), RateLimit(60, 3600))
 mfa_verify_limiter = RateLimiter(RateLimit(8, 300), RateLimit(25, 3600))
-registration_limiter = RateLimiter(RateLimit(5, 600), RateLimit(20, 3600))
+# Families register several riders, and a venue or phone network can put many behind
+# one address: roomy limits that still stop a flood. Failed attempts count too.
+registration_limiter = RateLimiter(RateLimit(20, 600), RateLimit(60, 3600))
 contact_limiter = RateLimiter(RateLimit(5, 600), RateLimit(20, 3600))
-sponsor_limiter = RateLimiter(RateLimit(5, 600), RateLimit(20, 3600))
+sponsor_limiter = RateLimiter(RateLimit(10, 600), RateLimit(30, 3600))
 pageview_limiter = RateLimiter(RateLimit(60, 60), RateLimit(600, 3600))
 notify_limiter = RateLimiter(RateLimit(5, 600), RateLimit(20, 3600))
-checkout_limiter = RateLimiter(RateLimit(10, 600))
+checkout_limiter = RateLimiter(RateLimit(40, 600))
 payment_status_limiter = RateLimiter(RateLimit(60, 60))
 DUMMY_PASSWORD_HASH = hash_password(str(uuid4()))
 
@@ -1050,9 +1066,12 @@ async def reset_password(
             "$unset": {"reset_token_hash": "", "reset_expires_at": ""},
         },
     )
+    await log_admin_action(user["email"], "admin.password_reset", target=user["email"])
+    if user.get("totp_enabled"):
+        # A reset proves the mailbox, not the authenticator: sign in again with the code.
+        return {"password_reset": True, "mfa_required": True}
     access = create_access_token(str(object_id), user["email"])
     set_auth_cookie(response, access)
-    await log_admin_action(user["email"], "admin.password_reset", target=user["email"])
     return {
         "id": str(object_id),
         "email": user["email"],
@@ -1085,7 +1104,12 @@ async def _send_registration_emails(reg: dict) -> None:
 # before then. Held ones that are never paid are deleted by MongoDB after a day
 # (TTL index on expires_at, created at startup).
 AWAITING_PAYMENT = "awaiting_payment"
-CONFIRMED = {"status": {"$ne": AWAITING_PAYMENT}}
+# What the organizer sees: everything paid or registered, plus holds that will not
+# expire (made while online payment was off, or with a payment in flight).
+CONFIRMED = {"$or": [{"status": {"$ne": AWAITING_PAYMENT}}, {"expires_at": {"$exists": False}}]}
+CURRENT_REGISTRATIONS = {"$and": [CONFIRMED, {"event": EVENT_KEY}]}
+# A capture that has not finished after this long is treated as abandoned.
+CAPTURE_CLAIM_SECONDS = 120
 HOLD_HOURS = 24
 CHECKOUT_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
 PAYPAL_ORDER_RE = re.compile(r"^[A-Z0-9]{8,36}$")
@@ -1097,6 +1121,17 @@ class CheckoutTokenBody(ApiModel):
 
 def _hold_expiry() -> datetime:
     return datetime.now(timezone.utc) + timedelta(hours=HOLD_HOURS)
+
+
+def _new_hold_fields() -> dict:
+    """Unpaid holds expire after HOLD_HOURS, but only while riders can actually pay
+    online: with PayPal not set up the hold is kept for the organizer to collect."""
+    return {"expires_at": _hold_expiry()} if paypal.configured() else {}
+
+
+def _registration_open() -> None:
+    if datetime.now(timezone.utc) >= REGISTRATION_CLOSES:
+        raise HTTPException(status_code=403, detail="Online registration for this event is closed.")
 
 
 def _held_collections():
@@ -1123,6 +1158,7 @@ async def create_registration(
     request: Request,
     _rate_limit: None = Depends(registration_limiter),
 ):
+    _registration_open()
     entries = len(body.classes)
     if entries < 1:
         raise HTTPException(status_code=400, detail="Select at least one class")
@@ -1168,7 +1204,8 @@ async def create_registration(
             "payment_status": "pending",
             "checkout_token": token,
             "paypal_order_ids": [],
-            "expires_at": _hold_expiry(),
+            **_new_hold_fields(),
+            "event": EVENT_KEY,
             "created_at": now,
             "updated_at": now,
         }
@@ -1247,13 +1284,14 @@ async def paypal_create_order(
     except paypal.PayPalError:
         logger.exception("PayPal order creation failed")
         raise HTTPException(status_code=502, detail="PayPal is not answering. Please try again.")
+    fields = {"updated_at": datetime.now(timezone.utc).isoformat()}
+    if "expires_at" in reg:
+        # Paying can take a while; keep the hold alive while it does. (A hold kept
+        # while online payment was off has no expiry and keeps none.)
+        fields["expires_at"] = _hold_expiry()
     await coll.update_one(
         {"_id": reg["_id"], "status": AWAITING_PAYMENT},
-        {
-            "$push": {"paypal_order_ids": order["id"]},
-            # Paying can take a while; keep the hold alive while it does.
-            "$set": {"expires_at": _hold_expiry(), "updated_at": datetime.now(timezone.utc).isoformat()},
-        },
+        {"$push": {"paypal_order_ids": order["id"]}, "$set": fields},
     )
     return {"id": order["id"]}
 
@@ -1275,14 +1313,58 @@ async def paypal_capture_order(
     if reg.get("status") != AWAITING_PAYMENT:
         return {"status": reg.get("status"), "payment_status": reg.get("payment_status"), "payment_method": reg.get("payment_method")}
 
+    # Claim the hold before any money moves: one capture at a time per checkout, so a
+    # second order (another tab, a retried click) can never be charged as well. The
+    # claim also stops the hold expiring while the payment is under way.
+    now_dt = datetime.now(timezone.utc)
+    stale = (now_dt - timedelta(seconds=CAPTURE_CLAIM_SECONDS)).isoformat()
+    claimed = await coll.find_one_and_update(
+        {
+            "_id": reg["_id"],
+            "status": AWAITING_PAYMENT,
+            "$or": [{"capturing": {"$exists": False}}, {"capturing_at": {"$lt": stale}}],
+        },
+        {"$set": {"capturing": order_id, "capturing_at": now_dt.isoformat()}, "$unset": {"expires_at": ""}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if claimed is None:
+        current = await coll.find_one({"_id": reg["_id"]}) or {}
+        if current.get("status") and current.get("status") != AWAITING_PAYMENT:
+            return {"status": current.get("status"), "payment_status": current.get("payment_status"), "payment_method": current.get("payment_method")}
+        raise HTTPException(
+            status_code=409,
+            detail="A payment for this registration is already going through. Please wait a minute, then refresh this page. Don't pay again.",
+        )
+
+    async def release(*, keep_hold: bool) -> None:
+        # Nothing was charged: let the rider try again (and the hold expire as usual),
+        # unless the payment's outcome is unknown, when the hold is kept for the organizer.
+        update = {"$unset": {"capturing": "", "capturing_at": ""}}
+        if not keep_hold and paypal.configured():
+            update["$set"] = {"expires_at": _hold_expiry()}
+        await coll.update_one({"_id": reg["_id"], "status": AWAITING_PAYMENT, "capturing": order_id}, update)
+
     try:
         result = paypal.summarize(await paypal.capture_order(order_id))
-    except paypal.PayPalError as e:
-        if e.issue == "INSTRUMENT_DECLINED":
+    except (paypal.PayPalError, httpx.HTTPError) as e:
+        if isinstance(e, paypal.PayPalError) and e.issue == "INSTRUMENT_DECLINED":
             # The buttons send the rider back to pick another way to pay.
+            await release(keep_hold=False)
             raise HTTPException(status_code=402, detail="INSTRUMENT_DECLINED")
-        logger.exception("PayPal capture failed for order %s", order_id)
-        raise HTTPException(status_code=502, detail="The payment could not be completed. You have not been charged.")
+        logger.exception("PayPal capture failed for order %s; checking the order", order_id)
+        # The capture may have gone through even though its answer was lost: ask PayPal.
+        try:
+            result = paypal.summarize(await paypal.get_order(order_id))
+        except (paypal.PayPalError, httpx.HTTPError):
+            logger.exception("Could not read PayPal order %s after a failed capture", order_id)
+            await release(keep_hold=True)
+            raise HTTPException(
+                status_code=502,
+                detail="We couldn't confirm your payment with PayPal. Please don't pay again: refresh this page in a minute, or contact the organizer.",
+            )
+        if result["capture_status"] not in ("COMPLETED", "PENDING"):
+            await release(keep_hold=False)
+            raise HTTPException(status_code=502, detail="The payment could not be completed. You have not been charged.")
 
     expected = paypal.money(reg["total"])
     if (
@@ -1296,6 +1378,7 @@ async def paypal_capture_order(
             "PayPal capture mismatch for %s %s: %s (expected %s USD)", kind,
             reg["_id"], result, expected,
         )
+        await release(keep_hold=True)
         raise HTTPException(status_code=409, detail="Payment did not match this registration. Please contact the organizer.")
 
     if result["capture_status"] == "COMPLETED":
@@ -1305,6 +1388,7 @@ async def paypal_capture_order(
         # and the organizer sees it as pending.
         payment_status = "pending"
     else:
+        await release(keep_hold=False)
         raise HTTPException(status_code=402, detail="INSTRUMENT_DECLINED")
 
     now = datetime.now(timezone.utc).isoformat()
@@ -1314,12 +1398,13 @@ async def paypal_capture_order(
         "payment_method": result["method"],
         "paypal_order_id": order_id,
         "paypal_capture_id": result["capture_id"],
+        "paypal_env": paypal.environment(),
         "paid_at": now if payment_status == "paid" else None,
         "updated_at": now,
     }
     confirmed = await coll.find_one_and_update(
         {"_id": reg["_id"], "status": AWAITING_PAYMENT},
-        {"$set": updates, "$unset": {"expires_at": ""}},
+        {"$set": updates, "$unset": {"expires_at": "", "capturing": "", "capturing_at": ""}},
         return_document=ReturnDocument.AFTER,
     )
     if confirmed is None:
@@ -1328,7 +1413,8 @@ async def paypal_capture_order(
             # The hold expired in the moment between paying and saving: the
             # money is taken, so the registration is written back.
             reg.update(updates)
-            reg.pop("expires_at", None)
+            for k in ("expires_at", "capturing", "capturing_at"):
+                reg.pop(k, None)
             await coll.insert_one(reg)
             confirmed = reg
         else:
@@ -1339,14 +1425,25 @@ async def paypal_capture_order(
     return {"status": "confirmed", "payment_status": payment_status, "payment_method": result["method"]}
 
 
+async def _send_contact_email(doc: dict) -> None:
+    try:
+        subject, html = emailer.contact_organizer_email(doc)
+        await emailer.send_email(emailer.organizer_email(), subject, html, reply_to=doc.get("email"))
+    except Exception:
+        logger.exception("Failed to build/send organizer contact email")
+
+
 @api_router.post("/contact")
 async def create_contact(
     body: ContactCreate,
+    background: BackgroundTasks,
     _rate_limit: None = Depends(contact_limiter),
 ):
     doc = body.model_dump()
     doc["created_at"] = datetime.now(timezone.utc).isoformat()
     await db.contacts.insert_one(doc)
+    # Also listed under Messages in the admin dashboard.
+    background.add_task(_send_contact_email, dict(doc))
     return {"message": "Message received. Ride hard!"}
 
 
@@ -1388,7 +1485,8 @@ async def create_sponsor_inquiry(
             "payment_method": "paypal",
             "checkout_token": token,
             "paypal_order_ids": [],
-            "expires_at": _hold_expiry(),
+            **_new_hold_fields(),
+            "season": SPONSOR_SEASON,
             "created_at": now,
             "updated_at": now,
         }
@@ -1635,7 +1733,7 @@ WITHOUT_AGREEMENTS = {"agreements": 0}
 
 @api_router.get("/admin/roster.xlsx")
 async def admin_roster_xlsx(admin: dict = Depends(get_current_admin)):
-    regs = await db.registrations.find(CONFIRMED, WITHOUT_AGREEMENTS).to_list(5000)
+    regs = await db.registrations.find(CURRENT_REGISTRATIONS, WITHOUT_AGREEMENTS).to_list(5000)
     sponsors = await db.sponsor_inquiries.find(CONFIRMED).to_list(2000)
     data = roster_xlsx.build_workbook(regs, sponsors, CLASS_ORDER)
     filename = f"MOTO-Mayhem-Roster-{datetime.now(timezone.utc):%Y-%m-%d}.xlsx"
@@ -1652,7 +1750,7 @@ async def admin_roster_xlsx(admin: dict = Depends(get_current_admin)):
 @api_router.get("/admin/registrations")
 async def admin_list_registrations(admin: dict = Depends(get_current_admin)):
     docs = (
-        await db.registrations.find(CONFIRMED, WITHOUT_AGREEMENTS)
+        await db.registrations.find(CURRENT_REGISTRATIONS, WITHOUT_AGREEMENTS)
         .sort("created_at", -1)
         .to_list(1000)
     )
@@ -1683,7 +1781,7 @@ async def admin_registration_agreements(
 
 @api_router.get("/admin/stats")
 async def admin_stats(admin: dict = Depends(get_current_admin)):
-    docs = await db.registrations.find(CONFIRMED, WITHOUT_AGREEMENTS).to_list(2000)
+    docs = await db.registrations.find(CURRENT_REGISTRATIONS, WITHOUT_AGREEMENTS).to_list(2000)
     total_riders = len(docs)
     paid = [d for d in docs if d.get("payment_status") == "paid"]
     total_entries = sum(int(d.get("entries", 0)) for d in docs)
@@ -1885,6 +1983,13 @@ def validate_configuration() -> None:
         raise RuntimeError(
             "ADMIN_PASSWORD must be a strong value of at least 14 characters"
         )
+    if IS_PRODUCTION and paypal.configured() and paypal.environment() != "live":
+        # Sandbox credentials would let anyone "pay" with a test card and be marked paid.
+        raise RuntimeError('PayPal is configured in production but PAYPAL_ENV is not "live"')
+    if IS_PRODUCTION and not paypal.configured():
+        logger.warning("PayPal is not configured: riders can register but cannot pay online")
+    if IS_PRODUCTION and not emailer.email_enabled():
+        logger.warning("Email is not configured: no confirmations or organizer notifications will be sent")
     if stripe.api_key and not STRIPE_WEBHOOK_SECRET:
         raise RuntimeError("STRIPE_WEBHOOK_SECRET is required when Stripe is enabled")
 
@@ -1916,6 +2021,17 @@ async def seed_admin():
         logger.info("Updated admin password for %s", admin_email)
 
 
+async def tag_events():
+    """Registrations made before events were recorded: the ones from before the
+    January 2027 sign-up opened belong to the Summer 2026 rodeo."""
+    for key, when in ((PAST_EVENT_KEY, {"$lt": "2026-11-01"}), (EVENT_KEY, {"$gte": "2026-11-01"})):
+        result = await db.registrations.update_many(
+            {"event": {"$exists": False}, "created_at": when}, {"$set": {"event": key}}
+        )
+        if result.modified_count:
+            logger.info("Tagged %d registrations with event %s", result.modified_count, key)
+
+
 async def rename_classes():
     """Moves registrations stored under a class's old name to its new one."""
     for old, new in RENAMED_CLASSES.items():
@@ -1941,6 +2057,8 @@ async def on_startup():
     await db.sponsor_inquiries.create_index("expires_at", expireAfterSeconds=0)
     await db.contacts.create_index("created_at")
     await db.sponsor_inquiries.create_index("created_at")
+    await db.registrations.create_index("event")
+    await tag_events()
     await rename_classes()
     await seed_admin()
 
@@ -2012,7 +2130,7 @@ if _FRONTEND_BUILD.is_dir():
     ]
     _public_build_files = {name: _FRONTEND_BUILD / name for name in _public_build_filenames}
 
-    @app.get("/{full_path:path}")
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
     async def serve_spa(full_path: str):
         # /api/* is handled by the router above; anything else falls back to the SPA.
         if full_path == "api" or full_path.startswith("api/"):

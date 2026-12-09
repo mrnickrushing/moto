@@ -41,20 +41,23 @@ export default function AdminDashboard() {
   const navigate = useNavigate();
   const [regs, setRegs] = useState([]);
   const [sponsors, setSponsors] = useState([]);
+  const [messages, setMessages] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("registrations");
 
   const load = useCallback(async () => {
     try {
-      const [r, s, sp] = await Promise.all([
+      const [r, s, sp, m] = await Promise.all([
         api.get("/admin/registrations"),
         api.get("/admin/stats"),
         api.get("/admin/sponsor-inquiries"),
+        api.get("/admin/contacts"),
       ]);
       setRegs(r.data);
       setStats(s.data);
       setSponsors(sp.data);
+      setMessages(m.data);
     } catch (e) {
       toast.error("Failed to load data");
     } finally {
@@ -126,7 +129,7 @@ export default function AdminDashboard() {
         <InstallAdminApp />
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5 mb-8">
           <h1 className="font-display uppercase text-5xl sm:text-6xl leading-none">
-            {tab === "registrations" ? "Registrations" : tab === "sponsors" ? "Sponsors" : "Analytics"}
+            {tab === "registrations" ? "Registrations" : tab === "sponsors" ? "Sponsors" : tab === "messages" ? "Messages" : "Analytics"}
           </h1>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex border-2 border-ink-800 overflow-x-auto">
@@ -135,6 +138,9 @@ export default function AdminDashboard() {
               </button>
               <button data-testid="tab-sponsors" onClick={() => setTab("sponsors")} className={tabBtn(tab === "sponsors")}>
                 Sponsors ({sponsors.length})
+              </button>
+              <button data-testid="tab-messages" onClick={() => setTab("messages")} className={tabBtn(tab === "messages")}>
+                Messages ({messages.length})
               </button>
               <button data-testid="tab-analytics" onClick={() => setTab("analytics")} className={tabBtn(tab === "analytics")}>
                 Analytics
@@ -149,7 +155,7 @@ export default function AdminDashboard() {
                 <ListOrdered size={16} /> Roster PDF
               </Link>
             )}
-            {tab !== "analytics" && (
+            {(tab === "registrations" || tab === "sponsors") && (
               <a
                 href={`${API}/admin/roster.xlsx`}
                 download
@@ -159,7 +165,7 @@ export default function AdminDashboard() {
                 <FileSpreadsheet size={16} /> Excel
               </a>
             )}
-            {tab !== "analytics" && (
+            {(tab === "registrations" || tab === "sponsors") && (
               <Link
                 to={`/admin/print/${tab}`}
                 data-testid="print-link"
@@ -328,6 +334,27 @@ export default function AdminDashboard() {
               </table>
             </div>
             </>
+          )
+        ) : tab === "messages" ? (
+          messages.length === 0 ? (
+            <div className="border-2 border-ink-800 p-16 text-center">
+              <p className="font-mono uppercase tracking-widest text-zinc-500">No messages yet.</p>
+            </div>
+          ) : (
+            <ul className="space-y-3" data-testid="messages-list">
+              {messages.map((m) => (
+                <li key={m.id} className="border-2 border-ink-800 bg-black p-5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-3">
+                    <p className="font-bold text-white">
+                      {m.name}{" "}
+                      <a href={`mailto:${m.email}`} className="font-mono text-sm text-brand-cyan break-all hover:text-brand-yellow">{m.email}</a>
+                    </p>
+                    <p className="font-mono text-xs text-zinc-500">{m.created_at ? new Date(m.created_at).toLocaleString() : ""}</p>
+                  </div>
+                  <p className="mt-3 text-sm text-zinc-300 whitespace-pre-wrap break-words">{m.message}</p>
+                </li>
+              ))}
+            </ul>
           )
         ) : sponsors.length === 0 ? (
           <div className="border-2 border-ink-800 p-16 text-center">
