@@ -40,7 +40,7 @@ export default function Privacy() {
           </Section>
 
           <Section title="Payments">
-            <p>Entry fees and sponsorships are paid online through PayPal, with Venmo, PayPal or a debit/credit card. PayPal processes the payment entirely — we never see or store your card, bank or Venmo details, only that the payment went through and how much it was. PayPal's own privacy practices apply to that transaction.</p>
+            <p>Entry fees and sponsorships are paid online with Venmo or PayPal. PayPal processes the payment entirely — we never see or store your card, bank or Venmo details, only that the payment went through and how much it was. PayPal's own privacy practices apply to that transaction.</p>
           </Section>
 
           <Section title="Who Can See It">

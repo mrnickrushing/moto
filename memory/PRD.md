@@ -6,7 +6,7 @@
 ## User Choices
 - Site + rider registration + admin dashboard
 - Live countdown timer to July 25 2026
-- Online payment through PayPal (Venmo, PayPal or card); Stripe removed 2026-12-09
+- Online payment with Venmo or PayPal only (no card button, no Stripe), 2026-12-09
 - Pages: Home, Event, Classes, Sponsors, Register, Contact
 - Graffiti-grunge flyer aesthetic (black / gold / hot-pink / teal)
 

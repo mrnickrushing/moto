@@ -11,7 +11,8 @@ import { paymentLabel } from "@/lib/roster";
 const SDK_ID = "paypal-sdk";
 
 // Loads PayPal's checkout script once per client id. The same script shows
-// PayPal, Venmo (US buyers, where Venmo offers it) and debit/credit card.
+// PayPal and Venmo (US buyers, where Venmo offers it). The organizers take
+// PayPal and Venmo only, so the debit/credit card button is turned off.
 function loadPayPal(clientId) {
   if (window.paypal) return Promise.resolve(window.paypal);
   const existing = document.getElementById(SDK_ID);
@@ -32,7 +33,7 @@ function loadPayPal(clientId) {
         intent: "capture",
         components: "buttons",
         "enable-funding": "venmo",
-        "disable-funding": "paylater",
+        "disable-funding": "paylater,card",
       }).toString();
     s.async = true;
     s.onload = () => resolve(window.paypal);
@@ -261,7 +262,7 @@ function PaymentPanel({ token, reg, clientId, onPaid }) {
         Pay <span className="text-brand-yellow">${Number(reg.total).toLocaleString("en-US")}</span>
       </h2>
       <div className="flex flex-wrap gap-2 mt-5" aria-label="Ways to pay">
-        {["Venmo", "PayPal", "Debit or credit card"].map((m) => (
+        {["Venmo", "PayPal"].map((m) => (
           <span key={m} className="font-mono uppercase text-[10px] tracking-widest border border-ink-800 px-2.5 py-1 text-zinc-300">
             {m}
           </span>
@@ -303,7 +304,7 @@ function PaymentPanel({ token, reg, clientId, onPaid }) {
 
       <p className="flex items-start gap-2 mt-6 text-xs text-zinc-500">
         <Lock size={14} className="text-brand-cyan shrink-0 mt-0.5" />
-        PayPal handles the payment. We never see your card, bank or Venmo details.
+        PayPal handles the payment. We never see your PayPal, Venmo or bank details.
       </p>
       <p className="flex items-start gap-2 mt-2 text-xs text-zinc-500">
         <Clock size={14} className="text-brand-pink shrink-0 mt-0.5" />

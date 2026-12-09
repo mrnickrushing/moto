@@ -39,7 +39,7 @@ The visual language comes straight from a race flyer taped to a garage wall: har
 - Multi-class rider registration with emergency-contact collection: moto classes, eBike classes and the Ranch Wrangler Racing team entry (two adults, its own price)
 - Liability waiver and event rules signed online at registration: a drawn or typed signature, initials on every rule, kept with the wording that was signed
 - Three sponsor levels (Mayhem Unleashed, Full Throttle, Revved Up) plus a custom amount, paid online
-- Online payment through PayPal (Venmo, PayPal or card), priced by the server; a registration is held until paid
+- Online payment with Venmo or PayPal, priced by the server; a registration is held until paid
 - Confirmation emails to the rider and the organizer (Resend or SMTP), contact messages emailed and listed in the admin
 - Cookie-based admin authentication with protected routes
 - Organizer dashboard with registration totals, paid/pending counts, revenue, and rider management
@@ -92,7 +92,7 @@ flowchart LR
 | Frontend | React 19, React Router, Tailwind CSS, Framer Motion | Public site, registration, payment page, admin UI |
 | API | FastAPI, Pydantic, Uvicorn | Auth, registrations, contact, payments, admin operations |
 | Data | MongoDB, Motor | Riders, sponsors, users, contacts |
-| Payments | PayPal Orders API (Venmo, PayPal, card) | Server-priced orders, captured and checked by the API |
+| Payments | PayPal Orders API (Venmo, PayPal) | Server-priced orders, captured and checked by the API |
 | Delivery | Multi-stage Docker build | Compiled React app and API in one deployable image |
 
 ---
@@ -208,7 +208,7 @@ moto/
 | `/sponsors` | Sponsor wall and sponsor call-to-action |
 | `/register` | Rider registration and entry summary |
 | `/contact` | General and sponsorship inquiries |
-| `/register/pay/:token` | Pay for a held registration (PayPal, Venmo or card) |
+| `/register/pay/:token` | Pay for a held registration (Venmo or PayPal) |
 | `/sponsor/pay/:token` | Pay for a sponsorship |
 
 ### Organizer routes

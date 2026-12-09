@@ -39,7 +39,7 @@ export default function EventDetails() {
   const rules = [
     ...AGREEMENTS.rules.items,
     "The waiver and these rules are signed online when you register. A parent or guardian signs for riders under 18.",
-    "Pay online when you register: Venmo, PayPal or card. Your spot counts once it's paid.",
+    "Pay online when you register: Venmo or PayPal. Your spot counts once it's paid.",
     EVENT.regDeadline && `Pre-registration forms are due by ${EVENT.regDeadline}.`,
   ].filter(Boolean);
 

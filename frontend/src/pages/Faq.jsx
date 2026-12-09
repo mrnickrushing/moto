@@ -40,13 +40,13 @@ const FAQS = [
   },
   {
     q: "How do I register?",
-    a: `Head to the Register page, fill out the rider registration form and pay online with Venmo, PayPal or card — your spot counts once it's paid.${
+    a: `Head to the Register page, fill out the rider registration form and pay online with Venmo or PayPal — your spot counts once it's paid.${
       EVENT.regDeadline ? ` Pre-registration closes ${EVENT.regDeadline}.` : ""
     } Questions? Email us at ${EVENT.email}.`,
   },
   {
     q: "How do I pay?",
-    a: "Online when you register, with Venmo, PayPal or a debit/credit card. Payments are handled securely by PayPal, and your spot is registered once the payment goes through.",
+    a: "Online when you register, with Venmo or PayPal. Payments are handled securely by PayPal, and your spot is registered once the payment goes through.",
   },
   {
     q: "My rider is 3–5 years old (50cc Pee-Wee) — can I be in the arena?",

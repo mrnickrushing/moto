@@ -78,7 +78,7 @@ export default function BecomeSponsor() {
             </h1>
             <p className="text-zinc-400 text-lg mt-6 max-w-2xl">
               Get your business in front of the whole riding community and give young riders the chance
-              to compete for a championship buckle. Pick a level, then pay online with Venmo, PayPal or card.
+              to compete for a championship buckle. Pick a level, then pay online with Venmo or PayPal.
             </p>
           </Reveal>
         </div>
@@ -183,7 +183,7 @@ export default function BecomeSponsor() {
             <div className="flex items-center gap-4 border-2 border-brand-yellow bg-brand-yellow/5 p-6">
               <Handshake className="text-brand-pink shrink-0" size={30} />
               <p className="font-mono text-sm text-zinc-300">
-                Next you'll pay securely through PayPal, with Venmo, PayPal or a debit/credit card. Once
+                Next you'll pay securely online with Venmo or PayPal. Once
                 it's paid you're on the board, and we'll follow up personally about your banner, logo and
                 shoutout, plus hat and shirt sizes where your level includes them.
               </p>
