@@ -16,7 +16,6 @@ import pyotp
 import qrcode
 import qrcode.image.svg
 import sentry_sdk
-import stripe
 from bson import ObjectId
 from bson.errors import InvalidId
 from dotenv import load_dotenv
@@ -79,14 +78,11 @@ mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ["DB_NAME"]]
 
-stripe.api_key = os.environ.get("STRIPE_SECRET_KEY", "").strip()
-STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 JWT_ALGORITHM = "HS256"
 JWT_ISSUER = "moto-api"
 JWT_AUDIENCE = "moto-admin"
 ACCESS_TOKEN_MINUTES = 30
 ENTRY_PRICE = 100.0
-TAX_MODE = "calc_only"  # Stripe Tax calculates at checkout
 COOKIE_NAME = "__Host-moto_admin" if IS_PRODUCTION else "moto_admin"
 
 frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
@@ -566,7 +562,7 @@ class RegistrationCreate(ApiModel):
     ]
     emergency_phone: PhoneText
     # Kept for older clients; every new registration is paid online first.
-    payment_method: Literal["paypal", "stripe", "venmo_cash"] = "paypal"
+    payment_method: Literal["paypal", "venmo_cash"] = "paypal"
     # The second participant of a Ranch Wrangler entry.
     teammate_name: Annotated[str, StringConstraints(max_length=120)] = ""
     teammate_date_of_birth: Optional[str] = None
@@ -633,10 +629,6 @@ class RegistrationCreate(ApiModel):
             self.teammate_date_of_birth = None
             self.agreements.teammate_signature = None
         return self
-
-
-class CheckoutRequest(ApiModel):
-    registration_id: str
 
 
 class ContactCreate(ApiModel):
@@ -1583,142 +1575,6 @@ async def admin_analytics_summary(
 
 
 # ----------------------------------------------------------------------------
-# Payments (Stripe)
-# ----------------------------------------------------------------------------
-@api_router.post("/payments/checkout")
-async def create_checkout(
-    req: CheckoutRequest,
-    _rate_limit: None = Depends(checkout_limiter),
-):
-    if not stripe.api_key:
-        raise HTTPException(status_code=503, detail="Card payments are not configured")
-    registration_id = parse_object_id(
-        req.registration_id, detail="Invalid registration identifier"
-    )
-    reg = await db.registrations.find_one({"_id": registration_id})
-    if not reg:
-        raise HTTPException(status_code=404, detail="Registration not found")
-
-    prices = stripe.Price.list(lookup_keys=["rider_entry"], active=True, limit=1).data
-    if not prices:
-        raise HTTPException(
-            status_code=500, detail="Price not configured. Run setup_stripe.py"
-        )
-    price = prices[0]
-    quantity = int(reg.get("entries", 1))
-    # This older card flow charges one price per entry. An entry priced
-    # differently (Ranch Wrangler) has to go through the PayPal checkout.
-    if float(reg.get("total") or 0) != quantity * (price.unit_amount or 0) / 100:
-        raise HTTPException(status_code=409, detail="Please pay this entry on the payment page")
-
-    kwargs = dict(
-        line_items=[{"price": price.id, "quantity": quantity}],
-        mode="payment",
-        success_url=f"{frontend_url}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
-        cancel_url=f"{frontend_url}/register",
-        metadata={"registration_id": req.registration_id},
-    )
-    if TAX_MODE == "calc_only":
-        session = stripe.checkout.Session.create(
-            **kwargs,
-            automatic_tax={"enabled": True},
-            billing_address_collection="required",
-        )
-    else:
-        session = stripe.checkout.Session.create(**kwargs)
-
-    await db.payment_transactions.insert_one(
-        {
-            "session_id": session.id,
-            "registration_id": req.registration_id,
-            "amount": (price.unit_amount or 0) / 100 * quantity,
-            "currency": price.currency,
-            "status": "initiated",
-            "payment_status": "pending",
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }
-    )
-    return {"checkout_url": session.url, "session_id": session.id}
-
-
-async def _mark_paid(session_id: str, payment_intent=None):
-    now = datetime.now(timezone.utc).isoformat()
-    txn = await db.payment_transactions.find_one_and_update(
-        {"session_id": session_id, "payment_status": {"$ne": "paid"}},
-        {
-            "$set": {
-                "status": "completed",
-                "payment_status": "paid",
-                "stripe_payment_intent_id": payment_intent,
-                "updated_at": now,
-            }
-        },
-    )
-    if txn and txn.get("registration_id"):
-        await db.registrations.update_one(
-            {"_id": ObjectId(txn["registration_id"])},
-            {"$set": {"payment_status": "paid", "updated_at": now}},
-        )
-
-
-@api_router.get("/payments/status/{session_id}")
-async def get_payment_status(
-    session_id: str,
-    _rate_limit: None = Depends(payment_status_limiter),
-):
-    if len(session_id) > 255 or not session_id.startswith("cs_"):
-        raise HTTPException(status_code=400, detail="Invalid checkout session")
-    record = await db.payment_transactions.find_one({"session_id": session_id})
-    if not record:
-        raise HTTPException(status_code=404, detail="Transaction not found")
-    if record.get("payment_status") != "paid":
-        try:
-            s = stripe.checkout.Session.retrieve(session_id)
-            if s.payment_status == "paid" or s.status == "complete":
-                await _mark_paid(session_id, s.payment_intent)
-                record = await db.payment_transactions.find_one(
-                    {"session_id": session_id}
-                )
-        except stripe.error.StripeError:
-            pass
-    return {
-        "session_id": record["session_id"],
-        "status": record["status"],
-        "payment_status": record["payment_status"],
-    }
-
-
-@api_router.post("/stripe/webhook")
-async def stripe_webhook(request: Request):
-    if not STRIPE_WEBHOOK_SECRET:
-        raise HTTPException(status_code=503, detail="Stripe webhook is not configured")
-    payload = await request.body()
-    sig = request.headers.get("stripe-signature", "")
-    try:
-        event = stripe.Webhook.construct_event(payload, sig, STRIPE_WEBHOOK_SECRET)
-    except (ValueError, stripe.error.SignatureVerificationError):
-        raise HTTPException(status_code=400, detail="Invalid signature")
-    obj, t = event["data"]["object"], event["type"]
-    if t == "checkout.session.completed":
-        await _mark_paid(obj["id"], obj.get("payment_intent"))
-    elif t == "checkout.session.async_payment_succeeded":
-        await _mark_paid(obj["id"], obj.get("payment_intent"))
-    elif t in ("checkout.session.async_payment_failed", "checkout.session.expired"):
-        await db.payment_transactions.update_one(
-            {"session_id": obj["id"]},
-            {
-                "$set": {
-                    "status": "failed",
-                    "payment_status": "failed",
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                }
-            },
-        )
-    return {"status": "ok"}
-
-
-# ----------------------------------------------------------------------------
 # Admin routes
 # ----------------------------------------------------------------------------
 def _clean(doc: dict) -> dict:
@@ -1990,8 +1846,6 @@ def validate_configuration() -> None:
         logger.warning("PayPal is not configured: riders can register but cannot pay online")
     if IS_PRODUCTION and not emailer.email_enabled():
         logger.warning("Email is not configured: no confirmations or organizer notifications will be sent")
-    if stripe.api_key and not STRIPE_WEBHOOK_SECRET:
-        raise RuntimeError("STRIPE_WEBHOOK_SECRET is required when Stripe is enabled")
 
 
 async def seed_admin():
@@ -2048,7 +1902,6 @@ async def rename_classes():
 async def on_startup():
     validate_configuration()
     await db.users.create_index("email", unique=True)
-    await db.payment_transactions.create_index("session_id", unique=True, sparse=True)
     await db.registrations.create_index("created_at")
     await db.registrations.create_index("checkout_token", unique=True, sparse=True)
     # Deletes held registrations nobody paid for; confirmed ones have no expires_at.

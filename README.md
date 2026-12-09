@@ -72,9 +72,8 @@ flowchart LR
     Site --> Registration[Registration Form]
     Registration --> API[FastAPI API]
     API --> Mongo[(MongoDB)]
-    API --> Stripe[Stripe Checkout]
-    Stripe --> Webhook[Signed Webhook]
-    Webhook --> API
+    API --> PayPal[PayPal Checkout]
+    PayPal --> API
     Organizer([Organizer]) --> Admin[Protected Admin]
     Admin --> API
 
@@ -85,16 +84,15 @@ flowchart LR
     style Admin fill:#18181b,color:#fafafa,stroke:#ec4899
     style API fill:#18181b,color:#fafafa,stroke:#06b6d4
     style Mongo fill:#18181b,color:#fafafa,stroke:#eab308
-    style Stripe fill:#18181b,color:#fafafa,stroke:#ec4899
-    style Webhook fill:#18181b,color:#fafafa,stroke:#06b6d4
+    style PayPal fill:#18181b,color:#fafafa,stroke:#ec4899
 ```
 
 | Layer | Built with | Responsibility |
 | --- | --- | --- |
-| Frontend | React 19, React Router, Tailwind CSS, Framer Motion | Public site, registration, payment result, admin UI |
+| Frontend | React 19, React Router, Tailwind CSS, Framer Motion | Public site, registration, payment page, admin UI |
 | API | FastAPI, Pydantic, Uvicorn | Auth, registrations, contact, payments, admin operations |
-| Data | MongoDB, Motor | Riders, users, contacts, payment transactions |
-| Payments | Stripe Checkout + webhooks | Checkout sessions and payment reconciliation |
+| Data | MongoDB, Motor | Riders, sponsors, users, contacts |
+| Payments | PayPal Orders API (Venmo, PayPal, card) | Server-priced orders, captured and checked by the API |
 | Delivery | Multi-stage Docker build | Compiled React app and API in one deployable image |
 
 ---
@@ -106,7 +104,7 @@ flowchart LR
 - Node.js 24+
 - Python 3.11+
 - A MongoDB database
-- A Stripe test account if you are exercising card payments
+- A PayPal sandbox app (developer.paypal.com) if you are exercising payments
 
 ### 1. Clone and enter the garage
 
@@ -129,8 +127,9 @@ ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=replace-with-a-strong-password
 
 FRONTEND_URL=http://localhost:3000
-STRIPE_SECRET_KEY=sk_test_replace_me
-STRIPE_WEBHOOK_SECRET=whsec_replace_me
+PAYPAL_CLIENT_ID=sandbox-client-id
+PAYPAL_CLIENT_SECRET=sandbox-client-secret
+PAYPAL_ENV=sandbox
 
 SENTRY_DSN=https://public-key@org.ingest.us.sentry.io/project-id
 SENTRY_TRACES_SAMPLE_RATE=0.1
@@ -161,13 +160,13 @@ yarn start
 
 Open `http://localhost:3000` and let it rip.
 
-> Environment files are ignored by Git. Never commit live database credentials, admin passwords, JWT secrets, or Stripe keys.
+> Environment files are ignored by Git. Never commit live database credentials, admin passwords, JWT secrets, or PayPal credentials.
 
 ### Production security and Sentry
 
 The FastAPI service applies the same core response protections normally provided by Helmet in an Express app: a restrictive Content Security Policy, HSTS, clickjacking and MIME-sniffing protection, permissions and referrer policies, trusted-host checks, strict CORS, request-size limits, cookie-origin CSRF checks, and endpoint rate limits.
 
-Production must set `ENVIRONMENT=production`, `FRONTEND_URL`, `ALLOWED_HOSTS`, and strong `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` values. If the platform terminates TLS and overwrites forwarded headers, set `TRUST_PROXY_HEADERS=true`. Stripe is disabled unless both `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are present.
+Production must set `ENVIRONMENT=production`, `FRONTEND_URL`, `ALLOWED_HOSTS`, and strong `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` values. If the platform terminates TLS and overwrites forwarded headers, set `TRUST_PROXY_HEADERS=true`. Online payment is off unless `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` are set, and production requires `PAYPAL_ENV=live`.
 
 Sentry uses two projects so frontend and API errors remain separate:
 
@@ -184,7 +183,6 @@ Set `REACT_APP_SENTRY_ENVIRONMENT=production` and use the deployed commit SHA fo
 moto/
 ├── backend/
 │   ├── server.py                 # FastAPI app, models, routes, auth, payments
-│   ├── setup_stripe.py           # Stripe product/price provisioning helper
 │   ├── requirements-deploy.txt   # Minimal production dependencies
 │   └── tests/                    # Live API integration tests
 ├── frontend/
@@ -210,7 +208,8 @@ moto/
 | `/sponsors` | Sponsor wall and sponsor call-to-action |
 | `/register` | Rider registration and entry summary |
 | `/contact` | General and sponsorship inquiries |
-| `/payment/success` | Stripe payment reconciliation result |
+| `/register/pay/:token` | Pay for a held registration (PayPal, Venmo or card) |
+| `/sponsor/pay/:token` | Pay for a sponsorship |
 
 ### Organizer routes
 
@@ -234,9 +233,9 @@ All API routes live under `/api`.
 | `GET` | `/api/` | API health/root response |
 | `POST` | `/api/registrations` | Create a rider registration |
 | `POST` | `/api/contact` | Store a contact inquiry |
-| `POST` | `/api/payments/checkout` | Create a Stripe Checkout session |
-| `GET` | `/api/payments/status/{session_id}` | Reconcile and return payment state |
-| `POST` | `/api/stripe/webhook` | Process signed Stripe events |
+| `GET` | `/api/payments/config` | PayPal client id for the browser (null when payment is off) |
+| `POST` | `/api/payments/paypal/orders` | Create a PayPal order for a held registration or sponsorship |
+| `POST` | `/api/payments/paypal/orders/{order_id}/capture` | Capture it and confirm the entry |
 
 </details>
 
@@ -297,9 +296,9 @@ MOTO_TEST_ADMIN_PASSWORD='test-only-password' \
 pytest backend/tests/backend_test.py
 ```
 
-The backend tests have no default host or credentials. They exercise a running API and create test registrations, so point them only at an intended test environment and never run payment tests against live Stripe credentials.
+The backend tests have no default host or credentials. They exercise a running API and create test registrations, so point them only at an intended test environment and never run payment tests against live PayPal credentials.
 
-Every pull request and push to `main` runs the deterministic CI checks in `.github/workflows/ci.yml`: a frozen-lockfile frontend production build plus backend compilation and FastAPI import validation. The live API integration suite remains manual because it creates registrations, exercises admin mutations, and reaches Stripe.
+Every pull request and push to `main` runs the deterministic CI checks in `.github/workflows/ci.yml`: a frozen-lockfile frontend production build plus backend compilation and FastAPI import validation. The live API integration suite remains manual because it creates registrations, and exercises admin mutations. The PayPal checkout tests (`backend/tests/test_paypal_checkout.py`) mock PayPal and need a throwaway MongoDB.
 
 ---
 
@@ -312,7 +311,7 @@ docker build -t moto-mayhem .
 docker run --env-file backend/.env -p 8000:8000 moto-mayhem
 ```
 
-Production must provide MongoDB, JWT, admin, and Stripe configuration through environment variables. The container honors the platform-provided `PORT` value and otherwise listens on `8000`.
+Production must provide MongoDB, JWT, admin, PayPal and email configuration through environment variables. The container honors the platform-provided `PORT` value and otherwise listens on `8000`.
 
 ---
 

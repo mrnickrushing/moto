@@ -6,14 +6,13 @@
 ## User Choices
 - Site + rider registration + admin dashboard
 - Live countdown timer to July 25 2026
-- Stripe online payment AND Venmo/Cash info
+- Online payment through PayPal (Venmo, PayPal or card); Stripe removed 2026-12-09
 - Pages: Home, Event, Classes, Sponsors, Register, Contact
 - Graffiti-grunge flyer aesthetic (black / gold / hot-pink / teal)
 
 ## Architecture
 - Frontend: React 19 + Tailwind, framer-motion, Lenis smooth scroll, react-fast-marquee, sonner. Fonts: Anton / JetBrains Mono / Manrope.
 - Backend: FastAPI + MongoDB (motor). JWT admin auth (httpOnly cookies), bcrypt.
-- Stripe: claimable sandbox (test mode), price lookup_key `rider_entry` ($100), tax mode = Stripe-calculates-only (automatic_tax).
 
 ## User Personas
 - Rider/Parent: browses event info, picks class(es), registers + pays.
@@ -21,7 +20,7 @@
 
 ## Core Requirements (static)
 - Marketing site matching brand vibe; countdown; classes & schedule; sponsors.
-- Registration -> Stripe checkout OR Venmo/Cash reservation.
+- Registration -> held entry -> PayPal checkout.
 - Protected admin dashboard with stats + registration CRUD.
 
 ## Implemented (2026-07-20)
