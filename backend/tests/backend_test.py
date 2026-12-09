@@ -118,28 +118,6 @@ class TestRegistrations:
         assert r.status_code == 422
 
 
-# ---------- Payments ----------
-class TestPayments:
-    def test_checkout_creates_stripe_session(self, s):
-        reg = s.post(f"{API}/registrations", json=_reg_payload(), timeout=15).json()
-        r = s.post(f"{API}/payments/checkout", json={"registration_id": reg["id"]}, timeout=30)
-        assert r.status_code == 200, r.text
-        d = r.json()
-        assert d.get("session_id", "").startswith("cs_")
-        assert "checkout.stripe.com" in d.get("checkout_url", "") or "stripe.com" in d.get("checkout_url", "")
-        # verify status endpoint
-        st = s.get(f"{API}/payments/status/{d['session_id']}", timeout=15)
-        assert st.status_code == 200
-        sd = st.json()
-        assert sd["session_id"] == d["session_id"]
-        assert "payment_status" in sd
-        assert "status" in sd
-
-    def test_checkout_bad_registration(self, s):
-        r = s.post(f"{API}/payments/checkout", json={"registration_id": "507f1f77bcf86cd799439011"}, timeout=15)
-        assert r.status_code == 404
-
-
 # ---------- Contact ----------
 class TestContact:
     def test_contact_create(self, s):

@@ -1,6 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /admin
-Disallow: /payment/success
 
 Sitemap: https://moto.rushingtechnologies.com/sitemap.xml
