@@ -129,6 +129,7 @@ if SENTRY_DSN:
             "http_bodies": [],
             "gen_ai": {"inputs": False, "outputs": False},
             "database_query_data": False,
+            "stack_frame_variables": False,
         },
         traces_sample_rate=traces_sample_rate,
         before_send=scrub_sentry_event,
@@ -136,7 +137,7 @@ if SENTRY_DSN:
             StarletteIntegration(failed_request_status_codes={*range(500, 600)}),
             FastApiIntegration(failed_request_status_codes={*range(500, 600)}),
             # sentry-sdk 3 no longer turns logger.error into events by default; 2.x did
-            LoggingIntegration(event_level=logging.ERROR),
+            LoggingIntegration(level=None, event_level=logging.ERROR),
         ],
     )
 
