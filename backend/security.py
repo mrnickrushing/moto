@@ -45,6 +45,13 @@ def safe_public_url(value: str) -> str:
     return urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
 
 
+EMAIL_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+
+
+def _redact_emails(value):
+    return EMAIL_ADDRESS.sub("[email]", value) if isinstance(value, str) else value
+
+
 def scrub_sentry_event(event: dict, _hint: dict | None = None) -> dict:
     """Remove Moto registration, auth, payment, and contact PII from telemetry."""
     event.pop("user", None)
@@ -66,6 +73,23 @@ def scrub_sentry_event(event: dict, _hint: dict | None = None) -> dict:
             data.pop(key, None)
         if isinstance(data.get("url"), str):
             data["url"] = safe_public_url(data["url"])
+
+    # exception text and log messages are free-form and can hold a rider's address
+    for exc in (event.get("exception") or {}).get("values") or []:
+        if isinstance(exc, dict):
+            exc["value"] = _redact_emails(exc.get("value"))
+    entry = event.get("logentry")
+    if isinstance(entry, dict):
+        for key in ("message", "formatted"):
+            if key in entry:
+                entry[key] = _redact_emails(entry[key])
+        params = entry.get("params")
+        if isinstance(params, dict):
+            entry["params"] = {k: _redact_emails(v) for k, v in params.items()}
+        elif isinstance(params, (list, tuple)):
+            entry["params"] = [_redact_emails(v) for v in params]
+    if "message" in event:
+        event["message"] = _redact_emails(event["message"])
 
     return event
 

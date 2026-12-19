@@ -126,6 +126,8 @@ if SENTRY_DSN:
         data_collection={
             "user_info": False,
             "cookies": {"mode": "off"},
+            "http_headers": {"request": {"mode": "off"}},
+            "url_query_params": {"mode": "off"},
             "http_bodies": [],
             "gen_ai": {"inputs": False, "outputs": False},
             "database_query_data": False,
@@ -137,7 +139,8 @@ if SENTRY_DSN:
             StarletteIntegration(failed_request_status_codes={*range(500, 600)}),
             FastApiIntegration(failed_request_status_codes={*range(500, 600)}),
             # sentry-sdk 3 no longer turns logger.error into events by default; 2.x did
-            LoggingIntegration(level=None, event_level=logging.ERROR),
+            # 3.x split log breadcrumbs out of `level`; INFO lines would ride along
+            LoggingIntegration(level=None, event_level=logging.ERROR, breadcrumb_level=None),
         ],
     )
 
