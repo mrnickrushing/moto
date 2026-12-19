@@ -52,7 +52,7 @@ def _redact_emails(value):
     if isinstance(value, str):
         return EMAIL_ADDRESS.sub("[email]", value)
     if isinstance(value, dict):
-        return {k: _redact_emails(v) for k, v in value.items()}
+        return {_redact_emails(k): _redact_emails(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_redact_emails(v) for v in value]
     return value
