@@ -45,11 +45,17 @@ def safe_public_url(value: str) -> str:
     return urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
 
 
-EMAIL_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+EMAIL_ADDRESS = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(\.[\w-]+)+")
 
 
 def _redact_emails(value):
-    return EMAIL_ADDRESS.sub("[email]", value) if isinstance(value, str) else value
+    if isinstance(value, str):
+        return EMAIL_ADDRESS.sub("[email]", value)
+    if isinstance(value, dict):
+        return {k: _redact_emails(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_redact_emails(v) for v in value]
+    return value
 
 
 def scrub_sentry_event(event: dict, _hint: dict | None = None) -> dict:
@@ -83,11 +89,8 @@ def scrub_sentry_event(event: dict, _hint: dict | None = None) -> dict:
         for key in ("message", "formatted"):
             if key in entry:
                 entry[key] = _redact_emails(entry[key])
-        params = entry.get("params")
-        if isinstance(params, dict):
-            entry["params"] = {k: _redact_emails(v) for k, v in params.items()}
-        elif isinstance(params, (list, tuple)):
-            entry["params"] = [_redact_emails(v) for v in params]
+        if "params" in entry:
+            entry["params"] = _redact_emails(entry["params"])
     if "message" in event:
         event["message"] = _redact_emails(event["message"])
 

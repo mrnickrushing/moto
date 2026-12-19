@@ -53,6 +53,10 @@ class SecurityHelpersTest(unittest.TestCase):
         scrubbed = scrub_sentry_event(event)
         self.assertEqual(scrubbed["exception"]["values"][0]["value"], "duplicate rider [email]")
         self.assertEqual(scrubbed["logentry"]["params"], {"who": "[email]"})
+        nested = scrub_sentry_event(
+            {"logentry": {"message": "r=%r", "params": [{"email": "jo'o@example.com"}]}}
+        )
+        self.assertEqual(nested["logentry"]["params"], [{"email": "[email]"}])
 
 
 if __name__ == "__main__":
