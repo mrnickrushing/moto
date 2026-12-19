@@ -45,6 +45,7 @@ from pydantic import (
     model_validator,
 )
 from sentry_sdk.integrations.fastapi import FastApiIntegration
+from sentry_sdk.integrations.logging import LoggingIntegration
 from sentry_sdk.integrations.starlette import StarletteIntegration
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -120,18 +121,22 @@ if SENTRY_DSN:
         environment=ENVIRONMENT,
         release=os.environ.get("SENTRY_RELEASE")
         or os.environ.get("RAILWAY_GIT_COMMIT_SHA"),
-        send_default_pii=False,
+        # sentry-sdk 3 replaced send_default_pii with data_collection, whose defaults
+        # include request bodies, cookies, user identity and DB query data
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_bodies": [],
+            "gen_ai": {"inputs": False, "outputs": False},
+            "database_query_data": False,
+        },
         traces_sample_rate=traces_sample_rate,
         before_send=scrub_sentry_event,
         integrations=[
-            StarletteIntegration(
-                transaction_style="url",
-                failed_request_status_codes={*range(500, 600)},
-            ),
-            FastApiIntegration(
-                transaction_style="url",
-                failed_request_status_codes={*range(500, 600)},
-            ),
+            StarletteIntegration(failed_request_status_codes={*range(500, 600)}),
+            FastApiIntegration(failed_request_status_codes={*range(500, 600)}),
+            # sentry-sdk 3 no longer turns logger.error into events by default; 2.x did
+            LoggingIntegration(event_level=logging.ERROR),
         ],
     )
 
