@@ -44,5 +44,20 @@ class SecurityHelpersTest(unittest.TestCase):
         )
 
 
+
+    def test_sentry_scrub_redacts_emails_in_free_text(self):
+        event = {
+            "exception": {"values": [{"value": "duplicate rider jo.smith@mail.example.com"}]},
+            "logentry": {"message": "%(who)s", "params": {"who": "a@b.co"}},
+        }
+        scrubbed = scrub_sentry_event(event)
+        self.assertEqual(scrubbed["exception"]["values"][0]["value"], "duplicate rider [email]")
+        self.assertEqual(scrubbed["logentry"]["params"], {"who": "[email]"})
+        nested = scrub_sentry_event(
+            {"logentry": {"message": "r=%r", "params": [{"email": "jo'o@example.com", "a@b.co": 1}]}}
+        )
+        self.assertEqual(nested["logentry"]["params"], [{"email": "[email]", "[email]": 1}])
+
+
 if __name__ == "__main__":
     unittest.main()
