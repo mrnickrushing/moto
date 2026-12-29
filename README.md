@@ -166,7 +166,7 @@ Open `http://localhost:3000` and let it rip.
 
 The FastAPI service applies the same core response protections normally provided by Helmet in an Express app: a restrictive Content Security Policy, HSTS, clickjacking and MIME-sniffing protection, permissions and referrer policies, trusted-host checks, strict CORS, request-size limits, cookie-origin CSRF checks, and endpoint rate limits.
 
-Production must set `ENVIRONMENT=production`, `FRONTEND_URL`, `ALLOWED_HOSTS`, and strong `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` values. If the platform terminates TLS and overwrites forwarded headers, set `TRUST_PROXY_HEADERS=true`. Online payment is off unless `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` are set, and production requires `PAYPAL_ENV=live`.
+Production must set `ENVIRONMENT=production`, `FRONTEND_URL`, `ALLOWED_HOSTS`, and strong `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` values. Authenticator (two-factor) secrets are encrypted with a key made from `JWT_SECRET`: after changing it, admins with two-factor on sign in with a backup code and set it up again. The `ADMIN_EMAIL` account is created only while there is no other active admin. If the platform terminates TLS and overwrites forwarded headers, set `TRUST_PROXY_HEADERS=true`. Online payment is off unless `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` are set, and production requires `PAYPAL_ENV=live`.
 
 Sentry uses two projects so frontend and API errors remain separate:
 
