@@ -1,7 +1,11 @@
 import os
 import unittest
-from unittest.mock import patch
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
+from bson import ObjectId
+from fastapi import HTTPException
 from pydantic import ValidationError
 from starlette.responses import Response
 
@@ -15,6 +19,7 @@ os.environ.setdefault("ADMIN_PASSWORD", "unit-test-admin-password")
 os.environ.setdefault("FRONTEND_URL", "http://localhost:3000")
 
 import agreements  # noqa: E402
+import server  # noqa: E402
 from server import (  # noqa: E402
     REGISTRATION_FEES,
     WRANGLER_CLASS,
@@ -169,6 +174,103 @@ class ServerSecurityTest(unittest.TestCase):
         self.assertIn("httponly", cookie)
         self.assertIn("samesite=lax", cookie)
         self.assertNotIn("domain=", cookie)
+
+
+class FakeUsers:
+    """Just enough of a Mongo collection for the sign-in code: equality and $ne."""
+
+    def __init__(self, *docs):
+        self.docs = [dict(d) for d in docs]
+
+    def _match(self, doc, query):
+        for key, want in query.items():
+            if isinstance(want, dict):
+                if "$ne" in want and doc.get(key) == want["$ne"]:
+                    return False
+                if "$exists" in want and (key in doc) != want["$exists"]:
+                    return False
+            elif doc.get(key) != want:
+                return False
+        return True
+
+    async def find_one(self, query):
+        return next((dict(d) for d in self.docs if self._match(d, query)), None)
+
+    async def insert_one(self, doc):
+        self.docs.append(dict(doc))
+
+    async def update_one(self, query, change):
+        for doc in self.docs:
+            if self._match(doc, query):
+                doc.update(change.get("$set", {}))
+                return
+
+    async def find(self, query):
+        for doc in [dict(d) for d in self.docs if self._match(d, query)]:
+            yield doc
+
+
+def using(users):
+    return patch.object(server, "db", SimpleNamespace(users=users, admin_actions=AsyncMock()))
+
+
+class AdminSessionTests(unittest.IsolatedAsyncioTestCase):
+    async def who(self, users, token):
+        request = SimpleNamespace(cookies={server.COOKIE_NAME: token})
+        with using(users):
+            return await server.get_current_admin(request, Response())
+
+    async def test_changing_the_password_ends_older_sessions(self):
+        uid = ObjectId()
+        token = create_access_token(str(uid), "a@example.com")
+        admin = {"_id": uid, "email": "a@example.com", "role": "admin"}
+        now = datetime.now(timezone.utc)
+        self.assertEqual((await self.who(FakeUsers(admin), token))["email"], "a@example.com")
+        for changed, ok in ((now - timedelta(minutes=1), True), (now, True), (now + timedelta(seconds=2), False)):
+            users = FakeUsers({**admin, "password_updated_at": changed.isoformat()})
+            if ok:
+                await self.who(users, token)
+            else:
+                with self.assertRaises(HTTPException) as refused:
+                    await self.who(users, token)
+                self.assertEqual(refused.exception.status_code, 401)
+
+    async def test_a_removed_first_admin_stays_removed(self):
+        other = {"_id": ObjectId(), "email": "b@example.com", "role": "admin", "status": "active"}
+        users = FakeUsers(other)
+        with using(users):
+            await server.seed_admin()
+        self.assertEqual([d["email"] for d in users.docs], ["b@example.com"])
+
+    async def test_an_empty_or_only_invited_dashboard_gets_its_first_admin(self):
+        for docs in ((), ({"_id": ObjectId(), "email": "b@example.com", "role": "admin", "status": "pending"},)):
+            users = FakeUsers(*docs)
+            with using(users):
+                await server.seed_admin()
+            self.assertIn(os.environ["ADMIN_EMAIL"], [d["email"] for d in users.docs])
+
+    async def test_a_new_environment_password_ends_older_sessions(self):
+        users = FakeUsers({"_id": ObjectId(), "email": os.environ["ADMIN_EMAIL"], "role": "admin",
+                           "password_hash": server.hash_password("the-old-password")})
+        with using(users):
+            await server.seed_admin()
+        self.assertIn("password_updated_at", users.docs[0])
+
+
+class AuthenticatorSecretTests(unittest.IsolatedAsyncioTestCase):
+    async def test_secrets_are_encrypted_and_old_ones_converted_once(self):
+        users = FakeUsers({"_id": 1, "totp_secret": "JBSWY3DPEHPK3PXP"}, {"_id": 2, "totp_secret_pending": "KRSXG5A"}, {"_id": 3})
+        with using(users):
+            await server.seal_old_totp()
+            sealed = [dict(d) for d in users.docs]
+            await server.seal_old_totp()
+        self.assertEqual(users.docs, sealed)
+        self.assertNotIn("JBSWY3DPEHPK3PXP", str(users.docs))
+        self.assertEqual(server.open_totp(users.docs[0]["totp_secret"]), "JBSWY3DPEHPK3PXP")
+        self.assertEqual(server.open_totp(users.docs[1]["totp_secret_pending"]), "KRSXG5A")
+        self.assertEqual(server.open_totp("JBSWY3DPEHPK3PXP"), "JBSWY3DPEHPK3PXP")
+        with patch.dict(os.environ, {"JWT_SECRET": "another-secret-that-is-longer-than-thirty-two"}):
+            self.assertEqual(server.open_totp(users.docs[0]["totp_secret"]), "")
 
 
 if __name__ == "__main__":

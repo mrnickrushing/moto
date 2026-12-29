@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import io
 import logging
@@ -18,6 +19,7 @@ import qrcode.image.svg
 import sentry_sdk
 from bson import ObjectId
 from bson.errors import InvalidId
+from cryptography.fernet import Fernet, InvalidToken
 from dotenv import load_dotenv
 from fastapi import (
     FastAPI,
@@ -248,6 +250,42 @@ def hash_backup_code(code: str) -> str:
     return hashlib.sha256(code.strip().upper().encode("utf-8")).hexdigest()
 
 
+def _totp_cipher() -> Fernet:
+    key = hashlib.sha256(b"moto-totp:" + get_jwt_secret().encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+SEALED = "sealed:"
+
+
+def seal_totp(secret: str) -> str:
+    """Authenticator secrets are kept encrypted, so a copy of the database alone
+    can't produce codes. The key comes from JWT_SECRET: after changing that, an
+    admin signs in with a backup code and sets two-factor up again."""
+    return SEALED + _totp_cipher().encrypt(secret.encode("utf-8")).decode("ascii")
+
+
+def open_totp(stored: str) -> str:
+    if not stored.startswith(SEALED):
+        return stored  # saved before secrets were encrypted; seal_old_totp converts it
+    try:
+        return _totp_cipher().decrypt(stored[len(SEALED):].encode("ascii")).decode("utf-8")
+    except InvalidToken:
+        logger.error("A two-factor secret can't be read: was JWT_SECRET changed?")
+        return ""
+
+
+async def seal_old_totp():
+    for field in ("totp_secret", "totp_secret_pending"):
+        async for user in db.users.find({field: {"$exists": True}}):
+            if user[field].startswith(SEALED):
+                continue
+            # Matched on the value read, so a setup finishing meanwhile isn't overwritten.
+            await db.users.update_one(
+                {"_id": user["_id"], field: user[field]}, {"$set": {field: seal_totp(user[field])}}
+            )
+
+
 def create_mfa_pending_token(user_id: str) -> str:
     now = datetime.now(timezone.utc)
     payload = {
@@ -330,6 +368,13 @@ def set_auth_cookie(response: Response, access: str):
     )
 
 
+def issued_before_password(issued_at: int, user: dict) -> bool:
+    """A session from before the last password change is over. Tokens carry whole
+    seconds, so the change is rounded down: the session it starts itself counts."""
+    changed = user.get("password_updated_at")
+    return bool(changed) and issued_at < int(datetime.fromisoformat(changed).timestamp())
+
+
 async def get_current_admin(request: Request, response: Response) -> dict:
     token = request.cookies.get(COOKIE_NAME)
     if not token:
@@ -352,6 +397,8 @@ async def get_current_admin(request: Request, response: Response) -> dict:
         if not user or user.get("role") != "admin":
             raise HTTPException(status_code=401, detail="Not authorized")
         user["_id"] = str(user["_id"])
+        if issued_before_password(payload["iat"], user):
+            raise HTTPException(status_code=401, detail="Password changed, please sign in again")
         # Sliding session: an admin who is using the dashboard (check-in on race day)
         # is not signed out mid-task; an idle one still is after ACCESS_TOKEN_MINUTES.
         left = payload["exp"] - datetime.now(timezone.utc).timestamp()
@@ -773,7 +820,7 @@ async def login_verify_2fa(
         raise HTTPException(status_code=401, detail="Invalid or expired code challenge")
 
     code = body.code.strip()
-    totp_secret = user.get("totp_secret", "")
+    totp_secret = open_totp(user.get("totp_secret", ""))
     valid = bool(totp_secret) and pyotp.TOTP(totp_secret).verify(code, valid_window=1)
 
     used_backup_code = None
@@ -868,7 +915,7 @@ async def setup_2fa(
     if user.get("totp_enabled"):
         raise HTTPException(status_code=400, detail="Two-factor authentication is already enabled")
     secret = pyotp.random_base32()
-    await db.users.update_one({"_id": object_id}, {"$set": {"totp_secret_pending": secret}})
+    await db.users.update_one({"_id": object_id}, {"$set": {"totp_secret_pending": seal_totp(secret)}})
     return {
         "secret": secret,
         "qr_svg": totp_qr_svg(secret, user["email"]),
@@ -886,7 +933,7 @@ async def verify_2fa(
     pending_secret = user.get("totp_secret_pending") if user else None
     if not pending_secret:
         raise HTTPException(status_code=400, detail="Start setup before verifying a code")
-    if not pyotp.TOTP(pending_secret).verify(body.code, valid_window=1):
+    if not pyotp.TOTP(open_totp(pending_secret)).verify(body.code, valid_window=1):
         raise HTTPException(status_code=400, detail="Incorrect code — check your authenticator app and try again")
     backup_codes = generate_backup_codes()
     await db.users.update_one(
@@ -1862,6 +1909,10 @@ async def seed_admin():
     admin_password = os.environ["ADMIN_PASSWORD"]
     existing = await db.users.find_one({"email": admin_email})
     if existing is None:
+        if await db.users.find_one({"role": "admin", "status": {"$ne": "pending"}}):
+            # Removed on the dashboard by another admin, who can invite them back.
+            logger.info("There are admins already; not creating %s", admin_email)
+            return
         await db.users.insert_one(
             {
                 "email": admin_email,
@@ -1879,7 +1930,12 @@ async def seed_admin():
     elif not verify_password(admin_password, existing["password_hash"]):
         await db.users.update_one(
             {"email": admin_email},
-            {"$set": {"password_hash": hash_password(admin_password)}},
+            {
+                "$set": {
+                    "password_hash": hash_password(admin_password),
+                    "password_updated_at": datetime.now(timezone.utc).isoformat(),
+                }
+            },
         )
         logger.info("Updated admin password for %s", admin_email)
 
@@ -1923,6 +1979,7 @@ async def on_startup():
     await tag_events()
     await rename_classes()
     await seed_admin()
+    await seal_old_totp()
 
 
 app.include_router(api_router)
